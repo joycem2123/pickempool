@@ -39,6 +39,23 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "1a6da5ff-77e6-48f8-9433-39b3e221f36a"
+      }
+    },
+    "owner": "joycem2123",
+    "runtimeVersion": {
+      "policy": "sdkVersion"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/1a6da5ff-77e6-48f8-9433-39b3e221f36a"
     }
   }
 }
