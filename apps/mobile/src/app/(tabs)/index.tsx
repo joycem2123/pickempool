@@ -6,7 +6,7 @@ import { ScrollView, Text, View } from 'react-native';
 
 import { api } from '@/lib/api';
 import { now } from '@/lib/clock';
-import { countdown, greeting, kickoffLabel, pct, record } from '@/lib/format';
+import { countdown, kickoffLabel, pct, record } from '@/lib/format';
 import { liveStatus } from '@/lib/games';
 import type { League } from '@/lib/model';
 import { useLeagues } from '@/lib/useLeague';
@@ -66,16 +66,10 @@ export default function Home() {
       banner={
         <View style={styles.bar}>
           <Tap onPress={() => router.push('/team')} accessibilityLabel="Choose your team" style={styles.barSide}>
-            <View style={styles.me}>
-              {favorite ? <TeamBadge team={favorite} size={34} /> : <Avatar name={me?.name ?? '?'} size={34} ring={BRAND.lace} />}
-              <View style={{ flexShrink: 1 }}>
-                <Text style={styles.hello} numberOfLines={1}>{greeting()}</Text>
-                <Text style={styles.name} numberOfLines={1}>{me?.name?.split(' ')[0] ?? 'Welcome'}</Text>
-              </View>
-            </View>
+            {favorite ? <TeamBadge team={favorite} size={34} /> : <Avatar name={me?.name ?? '?'} size={34} ring={BRAND.lace} />}
           </Tap>
           <View accessibilityRole="image" accessibilityLabel="Laces Out">
-            <Lockup size={17} />
+            <Lockup size={26} />
           </View>
           <View style={[styles.barSide, { alignItems: 'flex-end' }]}>
             <Tap onPress={() => router.push('/settings')} accessibilityLabel="Settings" style={styles.gear}>
@@ -377,11 +371,8 @@ function Season({ stats: s, memberCount, league, currentWeek }: { stats: Stats; 
 }
 
 const styles = themed(() => ({
-  bar: { flexDirection: 'row', alignItems: 'center', minHeight: 44 },
+  bar: { flexDirection: 'row', alignItems: 'center', minHeight: 52 },
   barSide: { flex: 1, minWidth: 0 },
-  me: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  hello: { fontFamily: F.semi, fontSize: 11, color: 'rgba(255,255,255,0.72)' },
-  name: { fontFamily: F.bold, fontSize: 15, color: BRAND.lace },
   gear: { width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.14)' },
   teamPrompt: {
     flexDirection: 'row',

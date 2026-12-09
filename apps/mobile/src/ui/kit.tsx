@@ -37,6 +37,7 @@ export function Screen({
   scroll = true,
   header,
   banner,
+  bg,
 }: {
   children: ReactNode;
   scroll?: boolean;
@@ -44,6 +45,8 @@ export function Screen({
   header?: ReactNode;
   /** A full-width leather bar pinned at the top, running under the status bar */
   banner?: ReactNode;
+  /** Paint the whole screen this colour */
+  bg?: string;
 }) {
   if (banner)
     return (
@@ -55,10 +58,10 @@ export function Screen({
       </View>
     );
   return (
-    <SafeAreaView style={styles.flex} edges={['top']}>
+    <SafeAreaView style={[styles.flex, bg != null && { backgroundColor: bg }]} edges={['top']}>
       {header && <View style={styles.column}>{header}</View>}
       {scroll ? (
-        <ScrollView style={styles.flex} contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <ScrollView style={[styles.flex, bg != null && { backgroundColor: bg }]} contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
           <View style={styles.column}>{children}</View>
         </ScrollView>
       ) : (
@@ -219,7 +222,7 @@ export function Button({
 }: {
   label: string;
   onPress?: () => void;
-  kind?: 'primary' | 'secondary' | 'ghost' | 'bright' | 'danger';
+  kind?: 'primary' | 'secondary' | 'ghost' | 'bright' | 'danger' | 'lace';
   disabled?: boolean;
   small?: boolean;
   icon?: IconName;
@@ -230,6 +233,7 @@ export function Button({
     secondary: { bg: 'transparent', fg: C.text, border: C.line },
     ghost: { bg: 'transparent', fg: C.accent, border: 'transparent' },
     danger: { bg: C.lossSoft, fg: C.loss, border: C.lossSoft },
+    lace: { bg: BRAND.lace, fg: BRAND.leather, border: BRAND.lace },
   }[kind];
   return (
     <Tap
