@@ -167,4 +167,16 @@ await db.exec(`insert into auth.users (id, email) values ('00000000-0000-0000-00
 await fails(as('00000000-0000-0000-0000-000000000010', 'select join_league($1)', [league.invite_code]), 'join closed league');
 ok('commissioner can close entries');
 
+// A co-commissioner runs the league with the commissioner but can't remove, demote or replace them
+await as(A, `update league_members set role = 'co_commissioner' where league_id = $1 and user_id = '${B}'`, [league.id]);
+await as(B, `update leagues set no_push = false where id = $1`, [league.id]);
+assert.equal((await db.query('select no_push from leagues where id = $1', [league.id])).rows[0].no_push, false);
+await as(B, `update league_members set role = 'member' where league_id = $1 and user_id = '${A}'`, [league.id]);
+await as(B, `delete from league_members where league_id = $1 and user_id = '${A}'`, [league.id]);
+assert.equal((await db.query(`select role from league_members where league_id = $1 and user_id = '${A}'`, [league.id])).rows[0]?.role, 'commissioner');
+await fails(as(B, `update league_members set role = 'commissioner' where league_id = $1 and user_id = '${B}'`, [league.id]), 'co-commissioner takes over');
+await as(B, `delete from leagues where id = $1`, [league.id]);
+assert.equal((await db.query('select count(*)::int as n from leagues where id = $1', [league.id])).rows[0].n, 1);
+ok('co-commissioners run the league but cannot remove, demote or replace the commissioner');
+
 console.log(`\nAll ${n} RLS checks passed`);
