@@ -1,9 +1,10 @@
 // Insights built only from data the app already stores: final scores, the locked
-// Caesars lines (spread, total, moneylines) and the league's own picks.
+// Locked lines (spread, total, moneylines) and the league's own picks.
 import { gradePick } from './grade.ts';
 import { favoriteSide, formatSpread, leagueSpread, spreadFor } from './lines.ts';
 import { rankRows, weeklyStandings, type WeekInput } from './standings.ts';
 import { isDivisional, teamCode, teamInfo } from './teams.ts';
+import { bookName } from './week.ts';
 import type { Game, LeagueRules, LockedLine, Pick, Side } from './types.ts';
 
 export type Mark = 'W' | 'L' | 'T';
@@ -298,8 +299,8 @@ export function gameInsight(
   if (facts[0]) headline = facts[0].text;
   else if (line && fav && line.homeSpread !== 0) {
     const favTeam = fav === 'home' ? game.homeTeam : game.awayTeam;
-    headline = `Caesars has ${nick(favTeam)} favored by ${Math.abs(line.homeSpread)}`;
-  } else if (line) headline = "Caesars sees this one as a pick'em";
+    headline = `${bookName(line.source)} has ${nick(favTeam)} favored by ${Math.abs(line.homeSpread)}`;
+  } else if (line) headline = `${bookName(line.source)} sees this one as a pick'em`;
   else headline = 'Line posts at the Tuesday lock';
 
   if (playSpread != null && line && playSpread !== line.homeSpread) {

@@ -18,7 +18,7 @@ import {
 const line = (gameId: string, homeSpread: number, extra: Partial<LockedLine> = {}): LockedLine => ({
   gameId,
   homeSpread,
-  source: 'williamhill_us',
+  source: 'draftkings',
   capturedAt: '2026-09-01T16:00:00Z',
   ...extra,
 });
@@ -119,7 +119,7 @@ describe('game insight', () => {
 
   it('has a sensible headline with no history', () => {
     const g: Game = { id: 'x', awayTeam: 'Dallas Cowboys', homeTeam: 'Detroit Lions', kickoff: '2026-09-10T17:00:00Z', status: 'scheduled' };
-    expect(gameInsight(g, line('x', -4.5), [], DEFAULT_RULES).headline).toBe('Caesars has Lions favored by 4.5');
+    expect(gameInsight(g, line('x', -4.5), [], DEFAULT_RULES).headline).toBe('DraftKings has Lions favored by 4.5');
     expect(gameInsight(g, undefined, [], DEFAULT_RULES).headline).toBe('Line posts at the Tuesday lock');
   });
 });

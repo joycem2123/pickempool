@@ -20,7 +20,7 @@ import {
 const line = (gameId: string, homeSpread: number, extra: Partial<LockedLine> = {}): LockedLine => ({
   gameId,
   homeSpread,
-  source: 'williamhill_us',
+  source: 'draftkings',
   capturedAt: '2026-12-08T17:00:00Z',
   ...extra,
 });
@@ -210,14 +210,14 @@ describe('The Odds API line selection', () => {
     away_team: 'New York Jets',
     bookmakers: [
       {
-        key: 'draftkings',
-        title: 'DraftKings',
+        key: 'fanduel',
+        title: 'FanDuel',
         last_update: '',
         markets: [{ key: 'spreads', outcomes: [{ name: 'Jacksonville Jaguars', price: 1.91, point: -2.5 }, { name: 'New York Jets', price: 1.91, point: 2.5 }] }],
       },
       {
-        key: 'williamhill_us',
-        title: 'Caesars',
+        key: 'draftkings',
+        title: 'DraftKings',
         last_update: '',
         markets: [
           { key: 'spreads', outcomes: [{ name: 'Jacksonville Jaguars', price: 1.91, point: -3 }, { name: 'New York Jets', price: 1.91, point: 3 }] },
@@ -228,19 +228,19 @@ describe('The Odds API line selection', () => {
     ],
   };
   const at = new Date('2026-12-08T17:00:00Z');
-  it('prefers Caesars', () => {
+  it('prefers DraftKings', () => {
     expect(selectLockedLine(event, at)).toMatchObject({
       homeSpread: -3,
-      source: 'williamhill_us',
+      source: 'draftkings',
       moneylineFavorite: 'home',
       total: 41.5,
       homeMoneyline: -155,
       awayMoneyline: 130,
     });
   });
-  it('falls back to DraftKings when Caesars has no line', () => {
-    const noCaesars = { ...event, bookmakers: event.bookmakers.filter((b) => b.key !== 'williamhill_us') };
-    expect(selectLockedLine(noCaesars, at)).toMatchObject({ homeSpread: -2.5, source: 'draftkings' });
+  it('falls back to FanDuel when DraftKings has no line', () => {
+    const noDk = { ...event, bookmakers: event.bookmakers.filter((b) => b.key !== 'draftkings') };
+    expect(selectLockedLine(noDk, at)).toMatchObject({ homeSpread: -2.5, source: 'fanduel' });
   });
   it('returns null when no book has posted', () => {
     expect(selectLockedLine({ ...event, bookmakers: [] }, at)).toBeNull();

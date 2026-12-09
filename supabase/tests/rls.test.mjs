@@ -41,7 +41,7 @@ await db.exec(`
   insert into games (id, season, week, home_team, away_team, kickoff) values
     ('started', 2026, 15, 'SEA', 'LAR', now() - interval '1 hour'),
     ('later',   2026, 15, 'JAX', 'NYJ', now() + interval '2 days');
-  insert into locked_lines (game_id, home_spread, source) values ('started', -2.5, 'williamhill_us'), ('later', -3, 'williamhill_us');
+  insert into locked_lines (game_id, home_spread, source) values ('started', -2.5, 'draftkings'), ('later', -3, 'draftkings');
 `);
 
 async function as(user, sql, params) {

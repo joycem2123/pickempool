@@ -84,7 +84,7 @@ export default function Settings() {
       <View style={styles.rowCard}>
         <View style={{ flex: 1, gap: 4 }}>
           <Label>Lines</Label>
-          <Text style={styles.body}>Caesars Sportsbook via The Odds API, locked every Tuesday at 12:00 PM ET. DraftKings, then FanDuel, if Caesars has no line.</Text>
+          <Text style={styles.body}>DraftKings Sportsbook via The Odds API, locked every Tuesday at 12:00 PM ET. FanDuel, then BetMGM, if DraftKings has no line.</Text>
         </View>
       </View>
       <View style={styles.rowCard}>

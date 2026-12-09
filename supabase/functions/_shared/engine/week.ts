@@ -60,8 +60,12 @@ export function isPickLocked(game: Game, weekGames: Game[], rules: Pick<LeagueRu
 
 // ---- The Odds API (v4) ----------------------------------------------------------------
 
-/** Bookmaker keys in order of preference: Caesars, then the backups. */
-export const LINE_SOURCES = ['williamhill_us', 'draftkings', 'fanduel'] as const;
+/** Bookmaker keys in order of preference: DraftKings (official), then the backups. */
+export const LINE_SOURCES = ['draftkings', 'fanduel', 'betmgm'] as const;
+
+/** Display names for the bookmaker keys a line can come from. */
+export const BOOK_NAMES: Record<string, string> = { draftkings: 'DraftKings', fanduel: 'FanDuel', betmgm: 'BetMGM' };
+export const bookName = (key: string | null | undefined) => (key ? (BOOK_NAMES[key] ?? key) : 'DraftKings');
 
 interface OddsOutcome {
   name: string;

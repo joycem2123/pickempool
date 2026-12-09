@@ -122,7 +122,7 @@ export default function Picks() {
           <Row gap={6}>
             <Icon name="lock" size={12} color={C.dim} />
             <Text style={styles.sub} numberOfLines={2}>
-              {ats ? `Caesars lines locked ${kickoffLabel(w.linesLockedAt ?? w.linesLockAt)} ET` : 'Straight-up: pick the winner'}
+              {ats ? `Lines locked ${kickoffLabel(w.linesLockedAt ?? w.linesLockAt)} ET` : 'Straight-up: pick the winner'}
               {ats && rules.noPush ? ' · No pushes' : ''}
             </Text>
           </Row>
@@ -429,7 +429,7 @@ function InsightPanel({ g, insight: i, locked, memberCount, ats }: { g: Game; in
           <Row>
             <Label>Win probability</Label>
             <Spacer />
-            <Text style={styles.panelMeta}>from Caesars moneyline</Text>
+            <Text style={styles.panelMeta}>from the betting line</Text>
           </Row>
           <Row>
             <Num size={18}>

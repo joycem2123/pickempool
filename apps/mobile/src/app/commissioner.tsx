@@ -186,7 +186,7 @@ function Rules({ leagueId, rules, onSaved }: { leagueId: string; rules: LeagueRu
           setSaved(false);
         }}
       />
-      <Body style={{ fontSize: 13 }}>Lines: Caesars Sportsbook, locked Tuesday 12:00 PM ET. Rule changes apply from next week.</Body>
+      <Body style={{ fontSize: 13 }}>Lines: DraftKings Sportsbook, locked Tuesday 12:00 PM ET. Rule changes apply from next week.</Body>
       <Button label={saved ? 'Saved' : 'Save rules'} onPress={() => api.updateRules(leagueId, draft).then(() => (setSaved(true), onSaved()))} />
     </>
   );

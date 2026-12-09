@@ -15,4 +15,4 @@ export function liveStatus(
   return { state: m > 0 ? 'ahead' : m < 0 ? 'behind' : 'even', by: Math.abs(m) };
 }
 
-export const BOOKS: Record<string, string> = { williamhill_us: 'Caesars', draftkings: 'DraftKings', fanduel: 'FanDuel' };
+export { BOOK_NAMES as BOOKS } from '@pickpool/engine';

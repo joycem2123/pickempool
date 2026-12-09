@@ -1,4 +1,4 @@
-// Hourly: once a week's Tuesday 12:00 PM ET lock time has passed, capture the Caesars line
+// Hourly: once a week's Tuesday 12:00 PM ET lock time has passed, capture the DraftKings line
 // (or the backup book's) for every game in it. A locked line is never changed afterwards.
 // Calls The Odds API only when some game still needs a line, so most runs cost nothing.
 import { selectLockedLine } from '../_shared/engine/index.ts';

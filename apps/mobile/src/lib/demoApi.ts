@@ -162,7 +162,7 @@ function build(): Built {
         gameId: id,
         homeSpread: spread,
         moneylineFavorite: spread < 0 ? 'home' : spread > 0 ? 'away' : r() < 0.5 ? 'home' : 'away',
-        source: 'williamhill_us',
+        source: 'draftkings',
         capturedAt: new Date(weekLock).toISOString(),
         total,
         homeMoneyline: american(p),

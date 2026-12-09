@@ -27,7 +27,7 @@ export interface LockedLine {
   homeSpread: number;
   /** Moneyline favorite, used to break a pick'em (0) line in no-push leagues. */
   moneylineFavorite?: Side;
-  /** Bookmaker key the line came from, e.g. "williamhill_us" (Caesars). */
+  /** Bookmaker key the line came from, e.g. "draftkings". */
   source: string;
   /** Over/under total points at the lock, from the same book (for projected scores). */
   total?: number;
