@@ -19,7 +19,7 @@ export function LacesMark({ size = 40, color = BRAND.lace }: { size?: number; co
 }
 
 /** White laces and "laces out" in the brand font, side by side (put it on leather). */
-function Lockup({ size }: { size: number }) {
+export function Lockup({ size }: { size: number }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: size * 0.32 }}>
       <LacesMark size={size * 1.4} />

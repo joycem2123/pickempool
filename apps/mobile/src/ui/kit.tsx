@@ -1,7 +1,9 @@
 import { teamInfo } from '@pickpool/engine';
 import * as Haptics from 'expo-haptics';
 import { SymbolView } from 'expo-symbols';
-import { useEffect, type ReactNode } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { setStatusBarStyle } from 'expo-status-bar';
+import { useCallback, useEffect, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Platform,
@@ -23,9 +25,10 @@ import Animated, {
   withSpring,
   withTiming,
 } from 'react-native-reanimated';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { C, F, R, S, alpha, inkOn, themed } from './theme';
+import { BRAND } from './Logo';
+import { C, F, R, S, alpha, inkOn, themeMode, themed } from './theme';
 
 // ---------------------------------------------------------------- layout
 
@@ -33,12 +36,24 @@ export function Screen({
   children,
   scroll = true,
   header,
+  banner,
 }: {
   children: ReactNode;
   scroll?: boolean;
   /** Pinned above the scrolling content */
   header?: ReactNode;
+  /** A full-width leather bar pinned at the top, running under the status bar */
+  banner?: ReactNode;
 }) {
+  if (banner)
+    return (
+      <View style={styles.flex}>
+        <BannerBar>{banner}</BannerBar>
+        <ScrollView style={styles.flex} contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+          <View style={styles.column}>{children}</View>
+        </ScrollView>
+      </View>
+    );
   return (
     <SafeAreaView style={styles.flex} edges={['top']}>
       {header && <View style={styles.column}>{header}</View>}
@@ -50,6 +65,22 @@ export function Screen({
         <View style={[styles.flex, styles.column]}>{children}</View>
       )}
     </SafeAreaView>
+  );
+}
+
+function BannerBar({ children }: { children: ReactNode }) {
+  const insets = useSafeAreaInsets();
+  // Light status bar text while a leather banner is on screen.
+  useFocusEffect(
+    useCallback(() => {
+      setStatusBarStyle('light');
+      return () => setStatusBarStyle(themeMode() === 'dark' ? 'light' : 'dark');
+    }, []),
+  );
+  return (
+    <View style={{ backgroundColor: BRAND.leather, paddingTop: insets.top }}>
+      <View style={[styles.column, { paddingTop: S.sm, paddingBottom: S.md }]}>{children}</View>
+    </View>
   );
 }
 
