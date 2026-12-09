@@ -49,7 +49,7 @@ export default function Standings() {
       />
       {!week.data && (week.loading ? <Loading /> : <Empty icon="trophy" title="No standings yet" body="Standings fill in once the first games of the week kick off." />)}
       {tab === 'weekly' && week.data && <Weekly data={week.data} rules={current.rules} myId={me.data?.id} />}
-      {tab === 'season' && (season.loading || !week.data ? <Loading /> : <Season weeks={season.data ?? []} rules={current.rules} myId={me.data?.id} />)}
+      {tab === 'season' && (season.loading || !week.data ? <Loading /> : <Season weeks={(season.data ?? []).filter((w) => w.week >= current.startWeek)} rules={current.rules} myId={me.data?.id} />)}
       {tab === 'whatif' && week.data && <WhatIf data={week.data} rules={current.rules} myId={me.data?.id} />}
     </Screen>
   );

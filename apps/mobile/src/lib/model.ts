@@ -23,6 +23,8 @@ export interface League {
   memberCount: number;
   feeStatus: 'unpaid' | 'paid';
   duesAmountCents: number | null;
+  /** First week that counts for members; earlier weeks only feed team form and insights. */
+  startWeek: number;
 }
 
 export interface WeekData {

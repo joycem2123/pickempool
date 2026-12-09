@@ -143,6 +143,7 @@ export function makeSupabaseApi(url: string, anonKey: string): Api {
           memberCount: r.leagues.league_members?.[0]?.count ?? 1,
           feeStatus: r.leagues.fee_status,
           duesAmountCents: r.leagues.dues_amount_cents,
+          startWeek: r.leagues.start_week ?? 1,
         }),
       );
     },
@@ -165,16 +166,36 @@ export function makeSupabaseApi(url: string, anonKey: string): Api {
 
     async seasonWeeks(leagueId) {
       const league = must(await sb.from('leagues').select('season').eq('id', leagueId).single());
-      const weeks = must(
-        await sb.from('weeks').select('week').eq('season', league.season).lte('first_kickoff', new Date().toISOString()).order('week'),
-      );
-      const members = await membersOf(leagueId);
-      const out: WeekData[] = [];
-      for (const w of weeks) {
-        const d = await loadWeek(leagueId, league.season, w.week, members);
-        if (d) out.push(d);
-      }
-      return out;
+      // Every started week of the season in four queries (not four per week).
+      const nowIso = new Date().toISOString();
+      const [weeks, games, members] = await Promise.all([
+        sb.from('weeks').select('*').eq('season', league.season).lte('first_kickoff', nowIso).order('week').then(must),
+        sb.from('games').select('*, locked_lines(*)').eq('season', league.season).order('kickoff').then(must),
+        membersOf(leagueId),
+      ]);
+      const ids = games.map((g: Row) => g.id);
+      const [picks, guesses] = await Promise.all([
+        ids.length ? sb.from('picks').select('user_id, game_id, side').eq('league_id', leagueId).then(must) : Promise.resolve([]),
+        sb.from('tiebreak_guesses').select('user_id, total, week').eq('league_id', leagueId).eq('season', league.season).then(must),
+      ]);
+      return weeks.map((w: Row): WeekData => {
+        const wg = games.filter((g: Row) => g.week === w.week);
+        const inWeek = new Set(wg.map((g: Row) => g.id));
+        const last = wg[wg.length - 1];
+        return {
+          season: league.season,
+          week: w.week,
+          linesLockAt: w.lines_lock_at,
+          linesLockedAt: w.lines_locked_at,
+          games: wg.map(gameFromRow),
+          lines: wg.filter((g: Row) => g.locked_lines).map((g: Row) => lineFromRow(g.locked_lines)),
+          picks: picks.filter((p: Row) => inWeek.has(p.game_id)).map((p: Row): Pick => ({ userId: p.user_id, gameId: p.game_id, side: p.side })),
+          members,
+          tiebreak: last
+            ? { gameId: last.id, guesses: Object.fromEntries(guesses.filter((g: Row) => g.week === w.week).map((g: Row) => [g.user_id, g.total])) }
+            : null,
+        };
+      });
     },
 
     async savePick(leagueId, gameId, side) {
@@ -206,6 +227,7 @@ export function makeSupabaseApi(url: string, anonKey: string): Api {
         memberCount: 1,
         feeStatus: row.fee_status,
         duesAmountCents: row.dues_amount_cents,
+        startWeek: row.start_week ?? 1,
       };
     },
     async joinLeague({ code, token }) {

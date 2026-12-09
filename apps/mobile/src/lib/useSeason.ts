@@ -22,10 +22,17 @@ export function useSeason(league: League | undefined) {
   const week = useLoad(() => (league ? api.week(league.id) : Promise.resolve(null)), [league?.id]);
   const past = useLoad(() => (league ? api.seasonWeeks(league.id) : Promise.resolve([] as WeekData[])), [league?.id]);
 
-  const slates: Slate[] = useMemo(() => [...(past.data ?? []), ...(week.data ? [week.data] : [])], [past.data, week.data]);
+  // The current week may also be in `past` once it has kicked off; keep one copy of each.
+  const slates: Slate[] = useMemo(
+    () => [...(past.data ?? []).filter((w) => w.week !== week.data?.week), ...(week.data ? [week.data] : [])],
+    [past.data, week.data],
+  );
   const stats = useMemo(() => {
     if (!me.data || !league || !past.data) return null;
-    const weeks = [...past.data, ...(week.data ? [week.data] : [])].map(toLeagueWeek);
+    // Only weeks since the league started count toward your record; earlier ones feed team form.
+    const weeks = [...past.data.filter((w) => w.week !== week.data?.week), ...(week.data ? [week.data] : [])]
+      .filter((w) => w.week >= league.startWeek)
+      .map(toLeagueWeek);
     return userStats(me.data.id, weeks, league.rules);
   }, [me.data, league, past.data, week.data]);
   const forms = useMemo(() => teamForms(slates), [slates]);

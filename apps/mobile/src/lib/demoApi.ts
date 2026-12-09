@@ -65,6 +65,7 @@ const leagues: League[] = [
     memberCount: members.length,
     feeStatus: 'paid',
     duesAmountCents: 2000,
+    startWeek: 1,
   },
   {
     id: 'family',
@@ -76,6 +77,7 @@ const leagues: League[] = [
     memberCount: members.length,
     feeStatus: 'paid',
     duesAmountCents: null,
+    startWeek: 1,
   },
 ];
 
@@ -298,6 +300,7 @@ export const demoApi: Api = {
       memberCount: 1,
       feeStatus: 'unpaid',
       duesAmountCents: null,
+      startWeek: 1,
     };
     leagues.push(l);
     return l;
