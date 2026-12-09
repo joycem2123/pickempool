@@ -412,9 +412,9 @@ export function TeamBadge({ team, size = 40 }: { team: string; size?: number }) 
 
 const AVATAR = ['#6E56CF', '#E5484D', '#12A594', '#F76B15', '#3E63DD', '#D6409F', '#30A46C', '#FFB224', '#0090FF', '#8E4EC6'];
 
-export function Avatar({ name, size = 34, ring }: { name: string; size?: number; ring?: string }) {
+export function Avatar({ name, size = 34, ring, color }: { name: string; size?: number; ring?: string; color?: string }) {
   const hash = [...name].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) >>> 0, 7);
-  const bg = AVATAR[hash % AVATAR.length]!;
+  const bg = color ?? AVATAR[hash % AVATAR.length]!;
   const initials = name
     .replace(/\(.*\)/, '')
     .split(/[\s.]+/)
@@ -434,7 +434,7 @@ export function Avatar({ name, size = 34, ring }: { name: string; size?: number;
         borderWidth: ring ? 2 : 0,
         borderColor: ring,
       }}>
-      <Text style={{ fontFamily: F.bold, fontSize: size * 0.38, color: '#fff' }}>{initials}</Text>
+      <Text style={{ fontFamily: F.bold, fontSize: size * 0.38, color: color ? inkOn(color) : '#fff' }}>{initials}</Text>
     </View>
   );
 }

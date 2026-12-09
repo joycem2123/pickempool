@@ -66,7 +66,7 @@ export default function Home() {
       banner={
         <View style={styles.bar}>
           <Tap onPress={() => router.push('/team')} accessibilityLabel="Choose your team" style={styles.barSide}>
-            {favorite ? <TeamBadge team={favorite} size={34} /> : <Avatar name={me?.name ?? '?'} size={34} ring={BRAND.lace} />}
+            <Avatar name={me?.name ?? '?'} size={36} ring={BRAND.lace} color={favorite ? teamInfo(favorite).color : undefined} />
           </Tap>
           <View accessibilityRole="image" accessibilityLabel="Laces Out">
             <Lockup size={26} />
