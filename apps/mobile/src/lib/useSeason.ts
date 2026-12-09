@@ -18,9 +18,19 @@ const toLeagueWeek = (w: WeekData): LeagueWeek => ({
  * far, your stats and each team's form.
  */
 export function useSeason(league: League | undefined, weekNo?: number) {
-  const me = useLoad(() => api.me(), []);
-  const week = useLoad(() => (league ? api.week(league.id, weekNo) : Promise.resolve(null)), [league?.id, weekNo]);
-  const past = useLoad(() => (league ? api.seasonWeeks(league.id) : Promise.resolve([] as WeekData[])), [league?.id]);
+  const me = useLoad(() => api.me(), [], 'me');
+  const fresh = useLoad(() => (league ? api.week(league.id, weekNo) : Promise.resolve(null)), [league?.id, weekNo], 'week');
+  const past = useLoad(() => (league ? api.seasonWeeks(league.id) : Promise.resolve([] as WeekData[])), [league?.id], 'seasonWeeks');
+  // Switching weeks: show the copy already loaded with the season straight away, then the
+  // fresh one when it arrives. Never show the previous week while the new one loads.
+  const want = weekNo ?? fresh.data?.week;
+  const shown =
+    fresh.data && fresh.data.week === want
+      ? fresh.data
+      : weekNo != null
+        ? (past.data?.find((w) => w.week === weekNo) ?? null)
+        : (fresh.data ?? null);
+  const week = { data: shown, loading: fresh.loading || (weekNo != null && shown == null), reload: fresh.reload };
 
   // The current week may also be in `past` once it has kicked off; keep one copy of each.
   const slates: Slate[] = useMemo(

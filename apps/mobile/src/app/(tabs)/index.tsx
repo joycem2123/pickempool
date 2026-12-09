@@ -13,6 +13,7 @@ import { useLeagues } from '@/lib/useLeague';
 import { useSeason } from '@/lib/useSeason';
 import { useApp } from '@/store/app';
 import { FormDots, RankLine, WeeklyBars } from '@/ui/charts';
+import { LeagueSelect } from '@/ui/LeagueSelect';
 import {
   Avatar,
   Body,
@@ -58,12 +59,6 @@ export default function Home() {
   const nextLock = current ? open.map((g) => pickLockTime(g, weekGames, current.rules)).sort((a, b) => a - b)[0] : undefined;
   const live = (w?.games ?? []).filter((g) => g.status === 'live' && myPicks.has(g.id));
 
-  const nextLeague = () => {
-    if (list.length < 2 || !current) return;
-    const i = list.findIndex((l) => l.id === current.id);
-    setLeague(list[(i + 1) % list.length]!.id);
-  };
-
   return (
     <Screen>
       <Row>
@@ -80,6 +75,8 @@ export default function Home() {
           <Icon name="gear" color={C.sub} size={20} />
         </Tap>
       </Row>
+
+      {!current && <NoLeague />}
 
       {!favorite && (
         <Tap onPress={() => router.push('/team')} haptic style={styles.teamPrompt}>
@@ -98,19 +95,8 @@ export default function Home() {
         </Tap>
       )}
 
-      {current && (
-        <Tap onPress={nextLeague} haptic style={styles.switcher} accessibilityLabel={`League: ${current.name}. Tap to switch.`}>
-          <Icon name="people" color={C.accent} size={16} />
-          <Text style={styles.switcherText} numberOfLines={1}>
-            {current.name}
-          </Text>
-          <Chip label={current.rules.mode === 'ats' ? (current.rules.noPush ? 'ATS · no push' : 'ATS') : 'Straight-up'} tone="accent" />
-          <Spacer />
-          {list.length > 1 && <Icon name="swap" color={C.dim} size={16} />}
-        </Tap>
-      )}
+      {current && <LeagueSelect list={list} current={current} onChange={setLeague} />}
 
-      {!current && <NoLeague />}
 
       {current && loading && !w && <Loading />}
 
@@ -193,57 +179,25 @@ export default function Home() {
 
       {current && stats && <Season stats={stats} memberCount={w?.members.length ?? current.memberCount} league={current} currentWeek={w?.week} />}
 
-      <SectionTitle title="My leagues" action="+ New" onAction={() => router.push('/new-league')} />
-      {list.map((l) => (
-        <Tap
-          key={l.id}
-          haptic
-          onPress={() => {
-            setLeague(l.id);
-            router.push('/standings');
-          }}
-          style={[styles.league, l.id === current?.id && { borderColor: alpha(C.accent, 0.4) }]}>
-          <View style={[styles.leagueIcon, { backgroundColor: l.id === current?.id ? C.accent : C.cardHi }]}>
-            <Text style={{ fontFamily: F.displayHeavy, fontSize: 18, color: l.id === current?.id ? C.accentInk : C.sub }}>{l.name.slice(0, 1)}</Text>
-          </View>
-          <View style={{ flex: 1, gap: 2 }}>
-            <Text style={styles.leagueName}>{l.name}</Text>
-            <Text style={styles.leagueMeta}>
-              {l.memberCount} players · {l.rules.mode === 'ats' ? 'Against the spread' : 'Straight-up'}
-              {l.myRole === 'follower' ? ' · Following' : l.myRole === 'member' ? '' : ' · Commissioner'}
-            </Text>
-          </View>
-          {l.id === current?.id && stats?.rankLabel && (
-            <View style={{ alignItems: 'flex-end' }}>
-              <Num size={22} color={C.accent}>
-                #{stats.rankLabel}
-              </Num>
-              <Text style={styles.leagueMeta}>{stats.points} pts</Text>
-            </View>
-          )}
-          <Icon name="chevronRight" color={C.dim} />
-        </Tap>
-      ))}
-      <Row>
-        <View style={{ flex: 1 }}>
-          <Button label="Create league" icon="plus" kind="secondary" onPress={() => router.push('/new-league')} />
-        </View>
-        <View style={{ flex: 1 }}>
-          <Button label="Join with code" kind="secondary" onPress={() => router.push('/join-league')} />
-        </View>
-      </Row>
     </Screen>
   );
 }
 
 function NoLeague() {
   return (
-    <Card style={{ padding: S.xl, gap: S.md }}>
-      <Display size={30}>Get in the game</Display>
-      <Body>Start a pool for your group, or join one with a code from your commissioner. Free to play.</Body>
+    <LinearGradient colors={[C.heroFrom, C.heroTo, C.card]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { borderColor: alpha(C.accent, 0.22), paddingVertical: S.xxl }]}>
+      <View style={{ alignItems: 'center', gap: S.sm }}>
+        <View style={styles.noLeagueIcon}>
+          <Icon name="trophy" color={C.accent} size={32} />
+        </View>
+        <Display size={34} style={{ textAlign: 'center' }}>
+          Get in the game
+        </Display>
+        <Body style={{ textAlign: 'center' }}>Start a pool for your group, or join one with a code or invite link from your commissioner. Free to play.</Body>
+      </View>
       <Button label="Create a league" icon="plus" onPress={() => router.push('/new-league')} />
-      <Button label="Join with code" kind="secondary" onPress={() => router.push('/join-league')} />
-    </Card>
+      <Button label="Join with code" icon="link" kind="secondary" onPress={() => router.push('/join-league')} />
+    </LinearGradient>
   );
 }
 
@@ -454,6 +408,7 @@ const styles = themed(() => ({
   switcherText: { fontFamily: F.semi, fontSize: 14, color: C.text, flexShrink: 1 },
   hero: { borderRadius: R.xl, padding: S.xl, gap: S.lg, borderWidth: 1 },
   heroSub: { fontFamily: F.medium, fontSize: 13, color: C.sub, flexShrink: 1 },
+  noLeagueIcon: { width: 64, height: 64, borderRadius: 32, backgroundColor: C.accentSoft, alignItems: 'center', justifyContent: 'center' },
   heroBadge: { width: 84, height: 84, borderRadius: 42, alignItems: 'center', justifyContent: 'center' },
   liveCard: { width: 168, backgroundColor: C.card, borderRadius: R.lg, borderWidth: 1, padding: S.md, gap: 8 },
   liveTeam: { fontFamily: F.bold, fontSize: 14, color: C.sub },

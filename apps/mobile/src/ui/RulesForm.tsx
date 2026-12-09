@@ -17,26 +17,41 @@ export const SEASON_TIEBREAKERS: Record<SeasonTiebreaker, string> = {
   fewest_autopicks: 'Fewest auto picks',
 };
 
+export type RulesSection = 'basic' | 'scoring' | 'picksheet' | 'tiebreakers';
+
 /**
- * League rules. Create league shows the basics; the commissioner centre passes `full`
- * for weighted scoring, dropped weeks and tiebreaker order.
+ * League rules. Create league shows the basics; the commissioner centre shows one
+ * section at a time (scoring, picksheet, tiebreakers).
  */
 export function RulesForm({
   rules,
   onChange,
-  full,
+  section = 'basic',
   weeks = [1, 18],
 }: {
   rules: LeagueRules;
   onChange: (r: LeagueRules) => void;
-  full?: boolean;
+  section?: RulesSection;
   /** Weeks the league plays (for weighted scoring). */
   weeks?: [number, number];
 }) {
   const set = (patch: Partial<LeagueRules>) => onChange({ ...rules, ...patch });
-  const ats = rules.mode === 'ats';
   return (
     <View style={{ gap: S.lg }}>
+      {(section === 'basic' || section === 'scoring') && <ScoringMode rules={rules} set={set} />}
+      {section === 'scoring' && <Weighting rules={rules} set={set} weeks={weeks} />}
+      {(section === 'basic' || section === 'picksheet') && <Picksheet rules={rules} set={set} />}
+      {section === 'tiebreakers' && <Tiebreakers rules={rules} set={set} />}
+    </View>
+  );
+}
+
+type Part = { rules: LeagueRules; set: (p: Partial<LeagueRules>) => void };
+
+function ScoringMode({ rules, set }: Part) {
+  const ats = rules.mode === 'ats';
+  return (
+    <>
       <Field label="Scoring mode">
         <Segmented
           value={rules.mode}
@@ -85,7 +100,13 @@ export function RulesForm({
           onChange={(showSpreads) => set({ showSpreads })}
         />
       )}
+    </>
+  );
+}
 
+function Picksheet({ rules, set }: Part) {
+  return (
+    <>
       <Field label="Pick deadline">
         <Segmented
           value={rules.pickLock}
@@ -121,13 +142,11 @@ export function RulesForm({
           />
         )}
       </Toggle>
-
-      {full && <Advanced rules={rules} set={set} weeks={weeks} />}
-    </View>
+    </>
   );
 }
 
-function Advanced({ rules, set, weeks }: { rules: LeagueRules; set: (p: Partial<LeagueRules>) => void; weeks: [number, number] }) {
+function Weighting({ rules, set, weeks }: Part & { weeks: [number, number] }) {
   const weighted = Object.keys(rules.weekWeights).length > 0;
   return (
     <>
@@ -168,6 +187,13 @@ function Advanced({ rules, set, weeks }: { rules: LeagueRules; set: (p: Partial<
         />
         <Text style={styles.help}>Each player&apos;s lowest-scoring finished weeks don&apos;t count toward the season.</Text>
       </Field>
+    </>
+  );
+}
+
+function Tiebreakers({ rules, set }: Part) {
+  return (
+    <>
 
       <View style={styles.box}>
         <Text style={styles.label}>Tiebreaker game</Text>

@@ -15,7 +15,7 @@ const icon = (name: IconName) =>
   };
 
 export default function TabsLayout() {
-  const me = useLoad(() => api.me(), []);
+  const me = useLoad(() => api.me(), [], 'me');
   if (me.loading) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: C.bg }}>

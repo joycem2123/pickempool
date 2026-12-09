@@ -8,7 +8,7 @@ import { Body, Button, H1, Screen } from '@/ui/kit';
 /** Invite email link: pickpool.app/app/join/<token>. Signs up first if needed, then joins. */
 export default function JoinByInvite() {
   const { token } = useLocalSearchParams<{ token: string }>();
-  const me = useLoad(() => api.me(), []);
+  const me = useLoad(() => api.me(), [], 'me');
   const setLeague = useApp((s) => s.setLeague);
   const [error, setError] = useState<string | null>(null);
 

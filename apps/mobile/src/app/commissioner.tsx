@@ -6,11 +6,12 @@ import { api, useLoad } from '@/lib/api';
 import { parseEmails } from '@/lib/emails';
 import type { Invite, League, LeagueSettings } from '@/lib/model';
 import { useLeagues } from '@/lib/useLeague';
-import { Body, Button, Card, Chip, Eyebrow, H1, Icon, Screen, Segmented } from '@/ui/kit';
+import { Body, Button, Card, Chip, Eyebrow, H1, Icon, Pills, Screen, Segmented } from '@/ui/kit';
 import { RulesForm, Stepper, Toggle } from '@/ui/RulesForm';
 import { C, F, R, S, themed } from '@/ui/theme';
 
 type Tab = 'invites' | 'dues' | 'rules';
+type RuleTab = 'schedule' | 'entries' | 'scoring' | 'picksheet' | 'tiebreakers' | 'privacy' | 'danger';
 
 const INVITE_BASE = 'https://pickpool.expo.app';
 
@@ -57,7 +58,7 @@ const STATUS: Record<Invite['status'], [string, 'green' | 'orange' | 'blue' | 'r
 };
 
 function Invites({ leagueId, name, code }: { leagueId: string; name: string; code: string }) {
-  const invites = useLoad(() => api.invites(leagueId), [leagueId]);
+  const invites = useLoad(() => api.invites(leagueId), [leagueId], 'invites');
   const [text, setText] = useState('');
   const [note, setNote] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
@@ -156,7 +157,7 @@ function Invites({ leagueId, name, code }: { leagueId: string; name: string; cod
 }
 
 function Dues({ leagueId, amountCents }: { leagueId: string; amountCents: number | null }) {
-  const dues = useLoad(() => api.dues(leagueId), [leagueId]);
+  const dues = useLoad(() => api.dues(leagueId), [leagueId], 'dues');
   const rows = dues.data ?? [];
   const paid = rows.filter((r) => r.paid).length;
   return (
@@ -204,6 +205,7 @@ function Rules({ league, onSaved }: { league: League; onSaved: () => void }) {
   const [state, setState] = useState<'idle' | 'saving' | 'saved'>('idle');
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [section, setSection] = useState<RuleTab>('schedule');
   const set = (p: Partial<LeagueSettings>) => {
     setDraft((d) => ({ ...d, ...p }));
     setState('idle');
@@ -227,94 +229,126 @@ function Rules({ league, onSaved }: { league: League; onSaved: () => void }) {
     <Button label={state === 'saving' ? 'Saving…' : state === 'saved' && !changed ? 'Saved' : 'Save rules'} icon="check" disabled={state === 'saving' || !changed} onPress={save} />
   );
 
+  const sections: { value: RuleTab; label: string }[] = [
+    { value: 'schedule', label: 'Schedule' },
+    { value: 'entries', label: 'Entries' },
+    { value: 'scoring', label: 'Scoring' },
+    { value: 'picksheet', label: 'Picksheet' },
+    { value: 'tiebreakers', label: 'Tiebreakers' },
+    { value: 'privacy', label: 'Privacy' },
+    { value: 'danger', label: 'Danger zone' },
+  ];
+
   return (
     <>
-      {saveBtn}
-      <Section title="Schedule">
-        <View style={styles.rowBetween}>
-          <Text style={styles.label}>Start week</Text>
-          <Stepper label="start week" value={draft.startWeek} min={1} max={draft.endWeek} format={(v) => `Week ${v}`} onChange={(startWeek) => set({ startWeek })} />
-        </View>
-        <View style={styles.rowBetween}>
-          <Text style={styles.label}>End week</Text>
-          <Stepper label="end week" value={draft.endWeek} min={draft.startWeek} max={18} format={(v) => `Week ${v}`} onChange={(endWeek) => set({ endWeek })} />
-        </View>
-        <Body style={{ fontSize: 12 }}>Only weeks {draft.startWeek}–{draft.endWeek} count toward standings.</Body>
-      </Section>
+      <Pills value={section} onChange={setSection} options={sections} />
 
-      <Section title="Entries">
-        <Toggle label="Lock entries now" help="No one new can join, by code, invite or request." value={draft.entriesLocked} onChange={(entriesLocked) => set({ entriesLocked })} />
-        {!draft.entriesLocked && (
-          <Toggle
-            label="Entry deadline"
-            help="Close the league to new players after a week of your choosing."
-            value={draft.entriesCloseWeek != null}
-            onChange={(on) => set({ entriesCloseWeek: on ? Math.max(draft.startWeek, 1) : null })}>
-            {draft.entriesCloseWeek != null && (
-              <View style={styles.rowBetween}>
-                <Text style={styles.label}>Close after</Text>
-                <Stepper label="entry deadline week" value={draft.entriesCloseWeek} min={1} max={18} format={(v) => `Week ${v}`} onChange={(entriesCloseWeek) => set({ entriesCloseWeek })} />
-              </View>
-            )}
-          </Toggle>
-        )}
-      </Section>
+      {section === 'schedule' && (
+        <Section title="Schedule" help="Which weeks count toward standings.">
+          <View style={styles.rowBetween}>
+            <Text style={styles.label}>Start week</Text>
+            <Stepper label="start week" value={draft.startWeek} min={1} max={draft.endWeek} format={(v) => `Week ${v}`} onChange={(startWeek) => set({ startWeek })} />
+          </View>
+          <View style={styles.rowBetween}>
+            <Text style={styles.label}>End week</Text>
+            <Stepper label="end week" value={draft.endWeek} min={draft.startWeek} max={18} format={(v) => `Week ${v}`} onChange={(endWeek) => set({ endWeek })} />
+          </View>
+          <Body style={{ fontSize: 12 }}>Only weeks {draft.startWeek}–{draft.endWeek} count toward standings.</Body>
+        </Section>
+      )}
 
-      <Section title="Scoring and picks">
-        <RulesForm full weeks={[draft.startWeek, draft.endWeek]} rules={draft.rules} onChange={(rules) => set({ rules })} />
-      </Section>
+      {section === 'entries' && (
+        <Section title="Entries" help="Who can still join.">
+          <Toggle label="Lock entries now" help="No one new can join, by code, invite or request." value={draft.entriesLocked} onChange={(entriesLocked) => set({ entriesLocked })} />
+          {!draft.entriesLocked && (
+            <Toggle
+              label="Entry deadline"
+              help="Close the league to new players after a week of your choosing."
+              value={draft.entriesCloseWeek != null}
+              onChange={(on) => set({ entriesCloseWeek: on ? Math.max(draft.startWeek, 1) : null })}>
+              {draft.entriesCloseWeek != null && (
+                <View style={styles.rowBetween}>
+                  <Text style={styles.label}>Close after</Text>
+                  <Stepper label="entry deadline week" value={draft.entriesCloseWeek} min={1} max={18} format={(v) => `Week ${v}`} onChange={(entriesCloseWeek) => set({ entriesCloseWeek })} />
+                </View>
+              )}
+            </Toggle>
+          )}
+        </Section>
+      )}
 
-      <Section title="Privacy">
-        <View style={[styles.rowBetween, { alignItems: 'flex-start' }]}>
-          <Icon name="eye" size={16} color={C.sub} />
-          <Text style={[styles.help, { flex: 1 }]}>
-            Picks are always hidden until each game locks, so no one can copy. The database enforces this, not just the app.
-          </Text>
-        </View>
-        <Body style={{ fontSize: 12 }}>Lines: DraftKings Sportsbook, locked Tuesday 12:00 PM ET. Rule changes apply from the next game that locks.</Body>
-      </Section>
+      {(section === 'scoring' || section === 'picksheet' || section === 'tiebreakers') && (
+        <Section
+          title={sections.find((x) => x.value === section)!.label}
+          help={
+            section === 'scoring'
+              ? 'How picks are scored, weighted weeks and dropped weeks.'
+              : section === 'picksheet'
+                ? 'When picks lock and what happens if someone forgets.'
+                : 'How ties are broken, each week and for the season.'
+          }>
+          <RulesForm section={section} weeks={[draft.startWeek, draft.endWeek]} rules={draft.rules} onChange={(rules) => set({ rules })} />
+        </Section>
+      )}
+
+      {section === 'privacy' && (
+        <Section title="Privacy" help="Who sees what, and when.">
+          <View style={[styles.rowBetween, { alignItems: 'flex-start' }]}>
+            <Icon name="eye" size={16} color={C.sub} />
+            <Text style={[styles.help, { flex: 1 }]}>
+              Picks are always hidden until each game locks, so no one can copy. The database enforces this, not just the app.
+            </Text>
+          </View>
+          <Body style={{ fontSize: 12 }}>Lines: DraftKings Sportsbook, locked Tuesday 12:00 PM ET. Rule changes apply from the next game that locks.</Body>
+        </Section>
+      )}
+
+      {section === 'danger' && (
+        <Section title="Danger zone" help="Can't be undone.">
+          {!confirmDelete ? (
+            <Button label="Delete league" kind="danger" icon="trash" onPress={() => setConfirmDelete(true)} />
+          ) : (
+            <View style={{ gap: S.sm }}>
+              <Text style={[styles.label, { color: C.loss }]}>Delete {league.name} for everyone? Picks, standings and invites are removed. This can&apos;t be undone.</Text>
+              <Button
+                label="Yes, delete the league"
+                kind="danger"
+                onPress={async () => {
+                  try {
+                    await api.deleteLeague(league.id);
+                    onSaved();
+                    router.replace('/');
+                  } catch (e) {
+                    setError((e as Error).message);
+                  }
+                }}
+              />
+              <Button label="Cancel" kind="ghost" onPress={() => setConfirmDelete(false)} />
+            </View>
+          )}
+        </Section>
+      )}
 
       {error && <Text style={{ color: C.loss, fontFamily: F.semi }}>{error}</Text>}
-      {saveBtn}
-
-      <Section title="Danger zone">
-        {!confirmDelete ? (
-          <Button label="Delete league" kind="danger" icon="trash" onPress={() => setConfirmDelete(true)} />
-        ) : (
-          <View style={{ gap: S.sm }}>
-            <Text style={[styles.label, { color: C.loss }]}>Delete {league.name} for everyone? Picks, standings and invites are removed. This can&apos;t be undone.</Text>
-            <Button
-              label="Yes, delete the league"
-              kind="danger"
-              onPress={async () => {
-                try {
-                  await api.deleteLeague(league.id);
-                  onSaved();
-                  router.replace('/');
-                } catch (e) {
-                  setError((e as Error).message);
-                }
-              }}
-            />
-            <Button label="Cancel" kind="ghost" onPress={() => setConfirmDelete(false)} />
-          </View>
-        )}
-      </Section>
+      {section !== 'danger' && section !== 'privacy' && saveBtn}
     </>
   );
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ title, help, children }: { title: string; help: string; children: React.ReactNode }) {
   return (
     <View style={{ gap: S.md }}>
-      <Eyebrow>{title.toUpperCase()}</Eyebrow>
+      <View style={{ gap: 2 }}>
+        <Text style={styles.sectionTitle}>{title}</Text>
+        <Text style={styles.help}>{help}</Text>
+      </View>
       {children}
     </View>
   );
 }
 
 function Requests({ leagueId }: { leagueId: string }) {
-  const reqs = useLoad(() => api.joinRequests(leagueId), [leagueId]);
+  const reqs = useLoad(() => api.joinRequests(leagueId), [leagueId], 'joinRequests');
   if (!reqs.data?.length) return null;
   return (
     <Card>
@@ -338,6 +372,7 @@ function Requests({ leagueId }: { leagueId: string }) {
 const styles = themed(() => ({
   h2: { fontSize: 16, fontFamily: F.bold, color: C.text },
   label: { fontSize: 14, fontFamily: F.semi, color: C.text },
+  sectionTitle: { fontSize: 20, fontFamily: F.bold, color: C.text },
   help: { fontSize: 12, color: C.sub, lineHeight: 17 },
   link: { fontFamily: F.medium, fontSize: 13, color: C.accent, backgroundColor: C.bgRaised, borderRadius: R.sm, padding: S.sm },
   input: { minHeight: 46, borderWidth: 1, borderColor: C.line, borderRadius: R.md, paddingHorizontal: 12, fontSize: 15, color: C.text, backgroundColor: C.card },

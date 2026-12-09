@@ -1,4 +1,5 @@
 import {
+  favoriteSide,
   formatSpread,
   gameInsight,
   gradePick,
@@ -40,7 +41,7 @@ export default function Picks() {
   const { current } = useLeagues();
   const [weekNo, setWeekNo] = useState<number | undefined>();
   const { me, week: w, slates, loading, reloadWeek } = useSeason(current, weekNo);
-  const weeks = useLoad(() => (current ? api.weeks(current.id) : Promise.resolve([])), [current?.id]);
+  const weeks = useLoad(() => (current ? api.weeks(current.id) : Promise.resolve([])), [current?.id], 'weeks');
   const [thisWeek, setThisWeek] = useState<number>();
   const [clock, setClock] = useState(now);
   const [filter, setFilter] = useState<Filter>('all');
@@ -249,6 +250,27 @@ export default function Picks() {
         </Row>
       )}
       {error && <Text style={{ color: C.loss, fontFamily: F.medium }}>{error}</Text>}
+      {openGames.length > 0 && !follower && !awaitingLines && (
+        <QuickPicks
+          onPick={(how) => {
+            tick();
+            setNotice(null);
+            const picks: Record<string, Side> = {};
+            for (const g of openGames) {
+              const line = w.lines.find((l) => l.gameId === g.id);
+              const fav: Side = line ? favoriteSide(line) : 'home';
+              picks[g.id] =
+                how === 'favorites' ? fav
+                : how === 'dogs' ? (fav === 'home' ? 'away' : 'home')
+                : how === 'home' ? 'home'
+                : how === 'away' ? 'away'
+                : Math.random() < 0.5 ? 'home' : 'away';
+            }
+            setEdit((e) => ({ key, picks: { ...(e.key === key ? e.picks : {}), ...picks }, guess: e.key === key ? e.guess : null }));
+          }}
+        />
+      )}
+
       {submitBar}
 
       <Pills
@@ -318,6 +340,37 @@ export default function Picks() {
 
       {filter === 'all' && submitBar}
     </Screen>
+  );
+}
+
+type Quick = 'favorites' | 'dogs' | 'home' | 'away' | 'random';
+const QUICK: { value: Quick; label: string }[] = [
+  { value: 'favorites', label: 'Favourites' },
+  { value: 'dogs', label: 'Dogs' },
+  { value: 'home', label: 'Home' },
+  { value: 'away', label: 'Away' },
+  { value: 'random', label: 'Random' },
+];
+
+/** Fill every open game in one tap. Random reshuffles each time it's pressed. */
+function QuickPicks({ onPick }: { onPick: (how: Quick) => void }) {
+  return (
+    <View style={styles.quick}>
+      <Row gap={6}>
+        <Icon name="bolt" size={14} color={C.accent} />
+        <Text style={styles.quickLabel}>Quick picks</Text>
+        <Spacer />
+        <Text style={styles.sub}>Fills every open game</Text>
+      </Row>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
+        {QUICK.map((q) => (
+          <Tap key={q.value} onPress={() => onPick(q.value)} accessibilityLabel={`Quick pick: ${q.label}`} style={styles.quickBtn}>
+            {q.value === 'random' && <Icon name="swap" size={13} color={C.text} />}
+            <Text style={styles.quickText}>{q.label}</Text>
+          </Tap>
+        ))}
+      </View>
+    </View>
   );
 }
 
@@ -732,6 +785,10 @@ const styles = themed(() => ({
   panelMeta: { fontFamily: F.medium, fontSize: 12, color: C.dim, flexShrink: 1 },
   factDot: { width: 6, height: 6, borderRadius: 3, marginTop: 6 },
   fact: { fontFamily: F.body, fontSize: 13, lineHeight: 19, color: C.text, flex: 1 },
+  quick: { gap: S.sm, backgroundColor: C.card, borderWidth: 1, borderColor: C.lineSoft, borderRadius: R.md, padding: S.md },
+  quickLabel: { fontFamily: F.bold, fontSize: 13, color: C.text },
+  quickBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 7, paddingHorizontal: 12, borderRadius: R.pill, borderWidth: 1, borderColor: C.line, backgroundColor: C.bgRaised },
+  quickText: { fontFamily: F.semi, fontSize: 13, color: C.text },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 5, paddingHorizontal: 10, borderRadius: R.pill, borderWidth: 1 },
   pillText: { fontFamily: F.semi, fontSize: 12 },
   notice: { backgroundColor: C.winSoft, borderRadius: R.md, padding: S.md },

@@ -31,13 +31,13 @@ const weekRows = (w: WeekData, rules: LeagueRules) =>
 
 export default function Standings() {
   const { current } = useLeagues();
-  const me = useLoad(() => api.me(), []);
+  const me = useLoad(() => api.me(), [], 'me');
   const [tab, setTab] = useState<Tab>('weekly');
   const [weekNo, setWeekNo] = useState<number | undefined>();
   const [thisWeek, setThisWeek] = useState<number>();
-  const weeks = useLoad(() => (current ? api.weeks(current.id) : Promise.resolve([])), [current?.id]);
-  const week = useLoad(() => (current ? api.week(current.id, weekNo) : Promise.resolve(null)), [current?.id, weekNo]);
-  const season = useLoad(() => (current ? api.seasonWeeks(current.id) : Promise.resolve([] as WeekData[])), [current?.id]);
+  const weeks = useLoad(() => (current ? api.weeks(current.id) : Promise.resolve([])), [current?.id], 'weeks');
+  const week = useLoad(() => (current ? api.week(current.id, weekNo) : Promise.resolve(null)), [current?.id, weekNo], 'week');
+  const season = useLoad(() => (current ? api.seasonWeeks(current.id) : Promise.resolve([] as WeekData[])), [current?.id], 'seasonWeeks');
   if (weekNo == null && week.data && thisWeek !== week.data.week) setThisWeek(week.data.week);
 
   const counted = useMemo(

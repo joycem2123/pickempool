@@ -10,7 +10,7 @@ import { C, F, R, S, themed } from '@/ui/theme';
 export default function Friends() {
   const [q, setQ] = useState('');
   const [results, setResults] = useState<{ q: string; people: Person[] } | null>(null);
-  const following = useLoad(() => api.following(), []);
+  const following = useLoad(() => api.following(), [], 'following');
 
   useEffect(() => {
     const term = q.trim();

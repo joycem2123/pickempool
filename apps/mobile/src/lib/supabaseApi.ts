@@ -111,10 +111,13 @@ export function makeSupabaseApi(url: string, anonKey: string): Api {
     },
   });
 
+  // The session saved on the device (refreshed automatically); no network round trip.
+  // The server still checks the token on every request.
+  const sessionUser = async () => (await sb.auth.getSession()).data.session?.user ?? null;
   const uid = async () => {
-    const { data } = await sb.auth.getUser();
-    if (!data.user) throw new Error('Not signed in');
-    return data.user.id;
+    const user = await sessionUser();
+    if (!user) throw new Error('Not signed in');
+    return user.id;
   };
 
   async function membersOf(leagueId: string): Promise<Member[]> {
@@ -122,17 +125,33 @@ export function makeSupabaseApi(url: string, anonKey: string): Api {
     return rows.map((r: Row) => ({ id: r.user_id, role: r.role as Role, name: r.profiles?.display_name ?? 'Player' }));
   }
 
-  async function loadWeek(leagueId: string, season: number, week: number, members: Member[]): Promise<WeekData | null> {
-    const w = must(await sb.from('weeks').select('*').eq('season', season).eq('week', week).maybeSingle());
+  // A league's season never changes; remember it so loading a week starts straight away.
+  const seasons = new Map<string, number>();
+  async function seasonOf(leagueId: string): Promise<number> {
+    const known = seasons.get(leagueId);
+    if (known != null) return known;
+    const league = must(await sb.from('leagues').select('season').eq('id', leagueId).single());
+    seasons.set(leagueId, league.season);
+    return league.season;
+  }
+
+  async function loadWeek(leagueId: string, season: number, week: number, members?: Member[]): Promise<WeekData | null> {
+    // Everything in one round of parallel requests (picks are filtered by their game's week).
+    const [w, games, picks, guesses, people] = await Promise.all([
+      sb.from('weeks').select('*').eq('season', season).eq('week', week).maybeSingle().then(must),
+      sb.from('games').select('*, locked_lines(*)').eq('season', season).eq('week', week).order('kickoff').order('id').then(must),
+      sb
+        .from('picks')
+        .select('user_id, game_id, side, games!inner(season, week)')
+        .eq('league_id', leagueId)
+        .eq('games.season', season)
+        .eq('games.week', week)
+        .then(must),
+      sb.from('tiebreak_guesses').select('user_id, total').eq('league_id', leagueId).eq('season', season).eq('week', week).then(must),
+      members ? Promise.resolve(members) : membersOf(leagueId),
+    ]);
     if (!w) return null;
-    const games = must(await sb.from('games').select('*, locked_lines(*)').eq('season', season).eq('week', week).order('kickoff'));
-    const ids = games.map((g: Row) => g.id);
-    const picks = ids.length
-      ? must(await sb.from('picks').select('user_id, game_id, side').eq('league_id', leagueId).in('game_id', ids))
-      : [];
-    const guesses = must(
-      await sb.from('tiebreak_guesses').select('user_id, total').eq('league_id', leagueId).eq('season', season).eq('week', week),
-    );
+    members = people;
     const last = games[games.length - 1];
     return {
       season,
@@ -151,11 +170,11 @@ export function makeSupabaseApi(url: string, anonKey: string): Api {
     demo: false,
 
     async me() {
-      const { data } = await sb.auth.getUser();
-      if (!data.user) return null;
-      const p = must(await sb.from('profiles').select('display_name, first_name, last_name, username').eq('id', data.user.id).maybeSingle());
+      const user = await sessionUser();
+      if (!user) return null;
+      const p = must(await sb.from('profiles').select('display_name, first_name, last_name, username').eq('id', user.id).maybeSingle());
       return {
-        id: data.user.id,
+        id: user.id,
         name: p?.display_name ?? 'Player',
         firstName: p?.first_name ?? null,
         lastName: p?.last_name ?? null,
@@ -203,29 +222,29 @@ export function makeSupabaseApi(url: string, anonKey: string): Api {
     },
 
     async weeks(leagueId) {
-      const league = must(await sb.from('leagues').select('season').eq('id', leagueId).single());
+      const league = { season: await seasonOf(leagueId) };
       const rows = must(await sb.from('weeks').select('week, first_kickoff').eq('season', league.season).order('week'));
       return rows.map((w: Row) => ({ week: w.week, firstKickoff: w.first_kickoff }));
     },
 
     async week(leagueId, weekNo) {
-      const league = must(await sb.from('leagues').select('season').eq('id', leagueId).single());
+      const league = { season: await seasonOf(leagueId) };
       let week = weekNo;
       if (week == null) {
         // The current week: the latest one whose lines have locked, else the next one coming up.
         const nowIso = new Date().toISOString();
-        const locked = must(
-          await sb.from('weeks').select('week').eq('season', league.season).lte('lines_lock_at', nowIso).order('week', { ascending: false }).limit(1),
-        );
-        const next = must(await sb.from('weeks').select('week').eq('season', league.season).order('week').limit(1));
+        const [locked, next] = await Promise.all([
+          sb.from('weeks').select('week').eq('season', league.season).lte('lines_lock_at', nowIso).order('week', { ascending: false }).limit(1).then(must),
+          sb.from('weeks').select('week').eq('season', league.season).order('week').limit(1).then(must),
+        ]);
         week = locked[0]?.week ?? next[0]?.week;
       }
       if (week == null) return null;
-      return loadWeek(leagueId, league.season, week, await membersOf(leagueId));
+      return loadWeek(leagueId, league.season, week);
     },
 
     async seasonWeeks(leagueId) {
-      const league = must(await sb.from('leagues').select('season').eq('id', leagueId).single());
+      const league = { season: await seasonOf(leagueId) };
       // Every started week of the season in four queries (not four per week).
       const nowIso = new Date().toISOString();
       const [weeks, games, members] = await Promise.all([

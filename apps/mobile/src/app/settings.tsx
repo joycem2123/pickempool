@@ -18,7 +18,7 @@ const MODES: { value: Appearance; label: string; icon: IconName; bg: string; car
 ];
 
 export default function Settings() {
-  const me = useLoad(() => api.me(), []);
+  const me = useLoad(() => api.me(), [], 'me');
   const appearance = useApp((s) => s.appearance);
   const setAppearance = useApp((s) => s.setAppearance);
   const team = useApp((s) => s.favoriteTeam);

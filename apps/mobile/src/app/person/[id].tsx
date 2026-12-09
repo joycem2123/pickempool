@@ -10,8 +10,8 @@ import { C, F, S, themed } from '@/ui/theme';
 
 export default function PersonScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const person = useLoad(() => api.person(id), [id]);
-  const leagues = useLoad(() => api.personLeagues(id), [id]);
+  const person = useLoad(() => api.person(id), [id], 'person');
+  const leagues = useLoad(() => api.personLeagues(id), [id], 'personLeagues');
   const [following, setFollowing] = useState<boolean | null>(null);
 
   if (person.loading) return <Screen><Loading /></Screen>;
@@ -73,7 +73,7 @@ function LeagueCard({ l, onChange }: { l: PersonLeague; onChange: () => void }) 
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={styles.league}>{l.name}</Text>
           <Text style={styles.meta}>
-            {l.mode === 'ats' ? 'Against the spread' : 'Straight-up'} · {l.memberCount} players · Commish {l.commissioner}
+            {l.mode === 'ats' ? 'Against the spread' : 'Straight-up'} · {l.memberCount} player{l.memberCount === 1 ? '' : 's'} · Commish {l.commissioner}
           </Text>
         </View>
         {l.myStatus === 'member' && <Chip label="YOU'RE IN" tone="green" />}

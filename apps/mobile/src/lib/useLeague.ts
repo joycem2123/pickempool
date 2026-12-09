@@ -6,7 +6,7 @@ import { useApp } from '@/store/app';
 export function useLeagues() {
   const leagueId = useApp((s) => s.leagueId);
   const setLeague = useApp((s) => s.setLeague);
-  const leagues = useLoad(() => api.leagues(), []);
+  const leagues = useLoad(() => api.leagues(), [], 'leagues');
   const list = leagues.data ?? [];
   const current: League | undefined = list.find((l) => l.id === leagueId) ?? list[0];
   return { ...leagues, list, current, setLeague };
