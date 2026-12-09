@@ -10,6 +10,7 @@ import { useEffect } from 'react';
 import { useColorScheme } from 'react-native';
 
 import { useApp } from '@/store/app';
+import { SiteHeader, useWide } from '@/ui/SiteNav';
 import { C, F, applyTheme } from '@/ui/theme';
 
 SplashScreen.preventAutoHideAsync();
@@ -27,6 +28,7 @@ export default function RootLayout() {
     SpaceGrotesk_700Bold,
   });
   const team = useApp((s) => s.favoriteTeam);
+  const wide = useWide();
   const appearance = useApp((s) => s.appearance);
   const system = useColorScheme();
   const mode = appearance === 'system' ? (system === 'dark' ? 'dark' : 'light') : appearance;
@@ -54,6 +56,8 @@ export default function RootLayout() {
       <Stack
         key={`${mode}-${team ?? 'pickpool'}`}
         screenOptions={{
+          // On a wide web screen every page gets the website's navigation and a page title.
+          ...(wide ? { header: ({ options, back }) => <SiteHeader title={typeof options.title === 'string' ? options.title : undefined} canGoBack={!!back} /> } : null),
           headerStyle: { backgroundColor: C.bg },
           headerShadowVisible: false,
           headerTintColor: C.accent,
@@ -66,7 +70,7 @@ export default function RootLayout() {
         <Stack.Screen name="join-league" options={{ title: 'Join a league' }} />
         <Stack.Screen name="join/[token]" options={{ title: 'Join league' }} />
         <Stack.Screen name="commissioner" options={{ title: 'Commissioner centre' }} />
-        <Stack.Screen name="team" options={{ title: 'Your team', presentation: 'modal' }} />
+        <Stack.Screen name="team" options={{ title: 'Your team', presentation: wide ? 'card' : 'modal' }} />
         <Stack.Screen name="settings" options={{ title: 'Settings' }} />
         <Stack.Screen name="person/[id]" options={{ title: 'Profile' }} />
       </Stack>

@@ -13,6 +13,7 @@ import { useLeagues } from '@/lib/useLeague';
 import { useSeason } from '@/lib/useSeason';
 import { useApp } from '@/store/app';
 import { RankLine, WeeklyBars } from '@/ui/charts';
+import { useWide } from '@/ui/layout';
 import { LeagueSelect } from '@/ui/LeagueSelect';
 import { BRAND, Lockup } from '@/ui/Logo';
 import { MyInvites } from '@/ui/MyInvites';
@@ -43,6 +44,7 @@ export default function Home() {
   const { list, current, setLeague, loading: leaguesLoading } = useLeagues();
   const { me, week: w, stats, loading } = useSeason(current);
   const favorite = useApp((st) => st.favoriteTeam);
+  const desktop = useWide();
   const [clock, setClock] = useState(now);
   useEffect(() => {
     const t = setInterval(() => setClock(now()), 30000);
@@ -63,6 +65,7 @@ export default function Home() {
 
   return (
     <Screen
+      wide
       banner={
         <View style={styles.bar}>
           <Tap onPress={() => router.push('/team')} accessibilityLabel="Choose your team" style={styles.barSide}>
@@ -78,110 +81,238 @@ export default function Home() {
           </View>
         </View>
       }>
-      {api.demo && <Chip label="Demo data" tone="gold" />}
-      <MyInvites />
-      {!current && <NoLeague />}
+      {desktop ? (
+        <View style={styles.columns}>
+          <View style={styles.mainCol}>
+          {current && loading && !w && <Loading />}
 
-      {!favorite && (
-        <Tap onPress={() => router.push('/team')} haptic style={styles.teamPrompt}>
-          <View style={{ flexDirection: 'row' }}>
-            {['KC', 'PHI', 'DET'].map((t, i) => (
-              <View key={t} style={{ marginLeft: i ? -8 : 0, transform: [{ rotate: `${(i - 1) * 8}deg` }] }}>
-                <TeamBadge team={t} size={32} />
-              </View>
-            ))}
-          </View>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.cardTitle}>Pick your team</Text>
-            <Text style={styles.insightText}>Their colours become your app’s colours.</Text>
-          </View>
-          <Icon name="chevronRight" color={C.dim} />
-        </Tap>
-      )}
+          {current && w && (
+            <LinearGradient colors={[C.heroFrom, C.heroTo, C.card]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { borderColor: alpha(C.accent, 0.22) }]}>
+              <Row gap={S.lg} style={{ alignItems: 'flex-start' }}>
+                <View style={{ flex: 1, gap: 6 }}>
+                  <Label color={C.accent}>
+                    Week {w.week} · {w.season}
+                  </Label>
+                  <Display size={38}>{follower ? 'Following' : !open.length ? 'Picks locked' : submitted ? 'Picks submitted' : 'Picks not submitted'}</Display>
+                  {nextLock && !follower ? (
+                    <Row gap={6}>
+                      <Icon name="clock" color={C.sub} size={14} />
+                      <Text style={styles.heroSub}>
+                        {submitted ? 'You can still change them. ' : ''}Picks lock in{' '}
+                        <Text style={{ color: C.text, fontFamily: F.bold }}>{countdown(nextLock - clock.getTime())}</Text>
+                      </Text>
+                    </Row>
+                  ) : (
+                    <Text style={styles.heroSub}>
+                      {open[0] ? `Next kickoff ${kickoffLabel(open[0].kickoff)} ET` : 'Every game has kicked off. Follow along live.'}
+                    </Text>
+                  )}
+                </View>
+                <View style={[styles.heroBadge, { backgroundColor: alpha(submitted || !open.length ? C.win : C.loss, 0.14) }]}>
+                  <Icon name={!open.length ? 'lock' : submitted ? 'check' : 'clock'} size={34} color={submitted || !open.length ? C.win : C.loss} />
+                </View>
+              </Row>
+              <Button label={open.length && !submitted && !follower ? 'Make your picks' : 'See your picks'} icon={open.length && !submitted && !follower ? 'bolt' : 'check'} onPress={() => router.push('/picks')} />
+            </LinearGradient>
+          )}
 
-      {current && <LeagueSelect list={list} current={current} onChange={setLeague} />}
-
-
-      {current && loading && !w && <Loading />}
-
-      {current && w && (
-        <LinearGradient colors={[C.heroFrom, C.heroTo, C.card]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { borderColor: alpha(C.accent, 0.22) }]}>
-          <Row gap={S.lg} style={{ alignItems: 'flex-start' }}>
-            <View style={{ flex: 1, gap: 6 }}>
-              <Label color={C.accent}>
-                Week {w.week} · {w.season}
-              </Label>
-              <Display size={38}>{follower ? 'Following' : !open.length ? 'Picks locked' : submitted ? 'Picks submitted' : 'Picks not submitted'}</Display>
-              {nextLock && !follower ? (
-                <Row gap={6}>
-                  <Icon name="clock" color={C.sub} size={14} />
-                  <Text style={styles.heroSub}>
-                    {submitted ? 'You can still change them. ' : ''}Picks lock in{' '}
-                    <Text style={{ color: C.text, fontFamily: F.bold }}>{countdown(nextLock - clock.getTime())}</Text>
-                  </Text>
-                </Row>
-              ) : (
-                <Text style={styles.heroSub}>
-                  {open[0] ? `Next kickoff ${kickoffLabel(open[0].kickoff)} ET` : 'Every game has kicked off. Follow along live.'}
-                </Text>
-              )}
-            </View>
-            <View style={[styles.heroBadge, { backgroundColor: alpha(submitted || !open.length ? C.win : C.loss, 0.14) }]}>
-              <Icon name={!open.length ? 'lock' : submitted ? 'check' : 'clock'} size={34} color={submitted || !open.length ? C.win : C.loss} />
-            </View>
-          </Row>
-          <Button label={open.length && !submitted && !follower ? 'Make your picks' : 'See your picks'} icon={open.length && !submitted && !follower ? 'bolt' : 'check'} onPress={() => router.push('/picks')} />
-        </LinearGradient>
-      )}
-
-      {current && w && live.length > 0 && (
-        <>
-          <SectionTitle title="Live now" action="All games" onAction={() => router.push('/picks')} />
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm }}>
-            {live.map((g) => {
-              const side = myPicks.get(g.id)!;
-              const st = liveStatus(g, side, w.lines.find((l) => l.gameId === g.id), current.rules);
-              const tone = st?.state === 'ahead' ? C.win : st?.state === 'behind' ? C.loss : C.push;
-              const team = side === 'home' ? g.homeTeam : g.awayTeam;
-              return (
-                <Tap key={g.id} onPress={() => router.push('/picks')} style={[styles.liveCard, { borderColor: tone }]}>
-                  <Row gap={6}>
-                    <LiveDot />
-                    <Label color={C.live}>Live</Label>
-                  </Row>
-                  {(['away', 'home'] as const).map((s) => {
-                    const t = s === 'home' ? g.homeTeam : g.awayTeam;
-                    return (
-                      <Row key={s} gap={8}>
-                        <TeamBadge team={t} size={22} />
-                        <Text style={[styles.liveTeam, s === side && { color: C.text }]}>{teamCode(t)}</Text>
-                        <Spacer />
-                        <Num size={20} color={s === side ? C.text : C.sub}>
-                          {s === 'home' ? g.homeScore : g.awayScore}
-                        </Num>
+          {current && w && live.length > 0 && (
+            <>
+              <SectionTitle title="Live now" action="All games" onAction={() => router.push('/picks')} />
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm }}>
+                {live.map((g) => {
+                  const side = myPicks.get(g.id)!;
+                  const st = liveStatus(g, side, w.lines.find((l) => l.gameId === g.id), current.rules);
+                  const tone = st?.state === 'ahead' ? C.win : st?.state === 'behind' ? C.loss : C.push;
+                  const team = side === 'home' ? g.homeTeam : g.awayTeam;
+                  return (
+                    <Tap key={g.id} onPress={() => router.push('/picks')} style={[styles.liveCard, { borderColor: tone }]}>
+                      <Row gap={6}>
+                        <LiveDot />
+                        <Label color={C.live}>Live</Label>
                       </Row>
-                    );
-                  })}
-                  <Text style={{ fontFamily: F.semi, fontSize: 12, color: tone }} numberOfLines={1}>
-                    {teamInfo(team).nickname}{' '}
-                    {st?.state === 'ahead'
-                      ? current.rules.mode === 'ats'
-                        ? `covering by ${st.by}`
-                        : `up ${st.by}`
-                      : st?.state === 'behind'
-                        ? current.rules.mode === 'ats'
-                          ? `need ${st.by} more`
-                          : `down ${st.by}`
-                        : 'right on the number'}
-                  </Text>
-                </Tap>
-              );
-            })}
-          </ScrollView>
+                      {(['away', 'home'] as const).map((s) => {
+                        const t = s === 'home' ? g.homeTeam : g.awayTeam;
+                        return (
+                          <Row key={s} gap={8}>
+                            <TeamBadge team={t} size={22} />
+                            <Text style={[styles.liveTeam, s === side && { color: C.text }]}>{teamCode(t)}</Text>
+                            <Spacer />
+                            <Num size={20} color={s === side ? C.text : C.sub}>
+                              {s === 'home' ? g.homeScore : g.awayScore}
+                            </Num>
+                          </Row>
+                        );
+                      })}
+                      <Text style={{ fontFamily: F.semi, fontSize: 12, color: tone }} numberOfLines={1}>
+                        {teamInfo(team).nickname}{' '}
+                        {st?.state === 'ahead'
+                          ? current.rules.mode === 'ats'
+                            ? `covering by ${st.by}`
+                            : `up ${st.by}`
+                          : st?.state === 'behind'
+                            ? current.rules.mode === 'ats'
+                              ? `need ${st.by} more`
+                              : `down ${st.by}`
+                            : 'right on the number'}
+                      </Text>
+                    </Tap>
+                  );
+                })}
+              </ScrollView>
+            </>
+          )}
+
+            {current && stats && (
+              <Season
+                slot="main"
+                stats={stats}
+                memberCount={w?.members.length ?? current.memberCount}
+                league={current}
+                currentWeek={w?.week}
+              />
+            )}
+          </View>
+          <View style={styles.sideCol}>
+          {api.demo && <Chip label="Demo data" tone="gold" />}
+          <MyInvites />
+          {!current && <NoLeague />}
+
+          {!favorite && (
+            <Tap onPress={() => router.push('/team')} haptic style={styles.teamPrompt}>
+              <View style={{ flexDirection: 'row' }}>
+                {['KC', 'PHI', 'DET'].map((t, i) => (
+                  <View key={t} style={{ marginLeft: i ? -8 : 0, transform: [{ rotate: `${(i - 1) * 8}deg` }] }}>
+                    <TeamBadge team={t} size={32} />
+                  </View>
+                ))}
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.cardTitle}>Pick your team</Text>
+                <Text style={styles.insightText}>Their colours become your app’s colours.</Text>
+              </View>
+              <Icon name="chevronRight" color={C.dim} />
+            </Tap>
+          )}
+
+          {current && <LeagueSelect list={list} current={current} onChange={setLeague} />}
+            {current && stats && (
+              <Season
+                slot="side"
+                stats={stats}
+                memberCount={w?.members.length ?? current.memberCount}
+                league={current}
+                currentWeek={w?.week}
+              />
+            )}
+          </View>
+        </View>
+      ) : (
+        <>
+          {api.demo && <Chip label="Demo data" tone="gold" />}
+          <MyInvites />
+          {!current && <NoLeague />}
+
+          {!favorite && (
+            <Tap onPress={() => router.push('/team')} haptic style={styles.teamPrompt}>
+              <View style={{ flexDirection: 'row' }}>
+                {['KC', 'PHI', 'DET'].map((t, i) => (
+                  <View key={t} style={{ marginLeft: i ? -8 : 0, transform: [{ rotate: `${(i - 1) * 8}deg` }] }}>
+                    <TeamBadge team={t} size={32} />
+                  </View>
+                ))}
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.cardTitle}>Pick your team</Text>
+                <Text style={styles.insightText}>Their colours become your app’s colours.</Text>
+              </View>
+              <Icon name="chevronRight" color={C.dim} />
+            </Tap>
+          )}
+
+          {current && <LeagueSelect list={list} current={current} onChange={setLeague} />}
+          {current && loading && !w && <Loading />}
+
+          {current && w && (
+            <LinearGradient colors={[C.heroFrom, C.heroTo, C.card]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.hero, { borderColor: alpha(C.accent, 0.22) }]}>
+              <Row gap={S.lg} style={{ alignItems: 'flex-start' }}>
+                <View style={{ flex: 1, gap: 6 }}>
+                  <Label color={C.accent}>
+                    Week {w.week} · {w.season}
+                  </Label>
+                  <Display size={38}>{follower ? 'Following' : !open.length ? 'Picks locked' : submitted ? 'Picks submitted' : 'Picks not submitted'}</Display>
+                  {nextLock && !follower ? (
+                    <Row gap={6}>
+                      <Icon name="clock" color={C.sub} size={14} />
+                      <Text style={styles.heroSub}>
+                        {submitted ? 'You can still change them. ' : ''}Picks lock in{' '}
+                        <Text style={{ color: C.text, fontFamily: F.bold }}>{countdown(nextLock - clock.getTime())}</Text>
+                      </Text>
+                    </Row>
+                  ) : (
+                    <Text style={styles.heroSub}>
+                      {open[0] ? `Next kickoff ${kickoffLabel(open[0].kickoff)} ET` : 'Every game has kicked off. Follow along live.'}
+                    </Text>
+                  )}
+                </View>
+                <View style={[styles.heroBadge, { backgroundColor: alpha(submitted || !open.length ? C.win : C.loss, 0.14) }]}>
+                  <Icon name={!open.length ? 'lock' : submitted ? 'check' : 'clock'} size={34} color={submitted || !open.length ? C.win : C.loss} />
+                </View>
+              </Row>
+              <Button label={open.length && !submitted && !follower ? 'Make your picks' : 'See your picks'} icon={open.length && !submitted && !follower ? 'bolt' : 'check'} onPress={() => router.push('/picks')} />
+            </LinearGradient>
+          )}
+
+          {current && w && live.length > 0 && (
+            <>
+              <SectionTitle title="Live now" action="All games" onAction={() => router.push('/picks')} />
+              <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm }}>
+                {live.map((g) => {
+                  const side = myPicks.get(g.id)!;
+                  const st = liveStatus(g, side, w.lines.find((l) => l.gameId === g.id), current.rules);
+                  const tone = st?.state === 'ahead' ? C.win : st?.state === 'behind' ? C.loss : C.push;
+                  const team = side === 'home' ? g.homeTeam : g.awayTeam;
+                  return (
+                    <Tap key={g.id} onPress={() => router.push('/picks')} style={[styles.liveCard, { borderColor: tone }]}>
+                      <Row gap={6}>
+                        <LiveDot />
+                        <Label color={C.live}>Live</Label>
+                      </Row>
+                      {(['away', 'home'] as const).map((s) => {
+                        const t = s === 'home' ? g.homeTeam : g.awayTeam;
+                        return (
+                          <Row key={s} gap={8}>
+                            <TeamBadge team={t} size={22} />
+                            <Text style={[styles.liveTeam, s === side && { color: C.text }]}>{teamCode(t)}</Text>
+                            <Spacer />
+                            <Num size={20} color={s === side ? C.text : C.sub}>
+                              {s === 'home' ? g.homeScore : g.awayScore}
+                            </Num>
+                          </Row>
+                        );
+                      })}
+                      <Text style={{ fontFamily: F.semi, fontSize: 12, color: tone }} numberOfLines={1}>
+                        {teamInfo(team).nickname}{' '}
+                        {st?.state === 'ahead'
+                          ? current.rules.mode === 'ats'
+                            ? `covering by ${st.by}`
+                            : `up ${st.by}`
+                          : st?.state === 'behind'
+                            ? current.rules.mode === 'ats'
+                              ? `need ${st.by} more`
+                              : `down ${st.by}`
+                            : 'right on the number'}
+                      </Text>
+                    </Tap>
+                  );
+                })}
+              </ScrollView>
+            </>
+          )}
+
+          {current && stats && <Season stats={stats} memberCount={w?.members.length ?? current.memberCount} league={current} currentWeek={w?.week} />}
         </>
       )}
-
-      {current && stats && <Season stats={stats} memberCount={w?.members.length ?? current.memberCount} league={current} currentWeek={w?.week} />}
 
     </Screen>
   );
@@ -217,7 +348,20 @@ const BADGES: { id: Badge['id']; label: string; how: string; icon: IconName }[] 
   { id: 'perfect-week', label: 'Perfect week', how: 'Go a whole week without a loss', icon: 'star' },
 ];
 
-function Season({ stats: s, memberCount, league, currentWeek }: { stats: Stats; memberCount: number; league: League; currentWeek?: number }) {
+function Season({
+  stats: s,
+  memberCount,
+  league,
+  currentWeek,
+  slot,
+}: {
+  stats: Stats;
+  memberCount: number;
+  league: League;
+  currentWeek?: number;
+  /** On the website the season splits: numbers and chart in the main column, edge and badges at the side */
+  slot?: 'main' | 'side';
+}) {
   const ats = league.rules.mode === 'ats';
   const edge = s.winPct - s.leagueWinPct;
   const insights: { icon: IconName; color: string; title: string; text: string; team?: string }[] = [];
@@ -270,8 +414,12 @@ function Season({ stats: s, memberCount, league, currentWeek }: { stats: Stats; 
   const weekly = s.weekly.filter((x) => x.week !== currentWeek);
   const lastWeek = weekly[weekly.length - 1];
 
+  const showMain = slot !== 'side';
+  const showSide = slot !== 'main';
   return (
     <>
+      {showMain && (
+        <>
       <SectionTitle title="Your season" action="Standings" onAction={() => router.push('/standings')} />
       <View style={styles.grid}>
         <Stat
@@ -326,8 +474,10 @@ function Season({ stats: s, memberCount, league, currentWeek }: { stats: Stats; 
           <Text style={styles.legend}>Line: your rank</Text>
         </Row>
       </Card>
+        </>
+      )}
 
-      {insights.length > 0 && (
+      {showSide && insights.length > 0 && (
         <>
           <SectionTitle title="Your edge" />
           {insights.map((i) => (
@@ -348,8 +498,14 @@ function Season({ stats: s, memberCount, league, currentWeek }: { stats: Stats; 
         </>
       )}
 
+      {showSide && (
+        <>
       <SectionTitle title="Badges" />
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: S.sm }}>
+      <ScrollView
+        horizontal={!slot}
+        scrollEnabled={!slot}
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={slot ? styles.badgeGrid : { gap: S.sm }}>
         {BADGES.map((b) => {
           const got = earned.has(b.id);
           const detail = s.badges.find((x) => x.id === b.id)?.detail;
@@ -366,6 +522,8 @@ function Season({ stats: s, memberCount, league, currentWeek }: { stats: Stats; 
           );
         })}
       </ScrollView>
+        </>
+      )}
     </>
   );
 }
@@ -404,6 +562,10 @@ const styles = themed(() => ({
   liveCard: { width: 168, backgroundColor: C.card, borderRadius: R.lg, borderWidth: 1, padding: S.md, gap: 8 },
   liveTeam: { fontFamily: F.bold, fontSize: 14, color: C.sub },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: S.sm },
+  columns: { flexDirection: 'row', gap: S.xl, alignItems: 'flex-start' },
+  mainCol: { flex: 1, minWidth: 0, gap: S.lg },
+  sideCol: { width: 360, gap: S.md },
+  badgeGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: S.sm },
   cardTitle: { fontFamily: F.bold, fontSize: 15, color: C.text },
   legend: { fontFamily: F.medium, fontSize: 11, color: C.dim },
   insightIcon: { width: 42, height: 42, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },

@@ -7,6 +7,7 @@ import { api, useLoad } from '@/lib/api';
 import { useDraft } from '@/store/draft';
 import { EntryGate } from '@/ui/EntryGate';
 import { LeaveGuard } from '@/ui/LeaveGuard';
+import { SiteNav, useWide } from '@/ui/SiteNav';
 import { C, F } from '@/ui/theme';
 
 type IconName = Parameters<typeof SymbolView>[0]['name'];
@@ -17,6 +18,7 @@ const icon = (name: IconName) =>
 
 export default function TabsLayout() {
   const me = useLoad(() => api.me(), [], 'me');
+  const wide = useWide();
   if (me.loading) {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: C.bg }}>
@@ -29,6 +31,25 @@ export default function TabsLayout() {
   return (
     <>
     <Tabs
+      // On a wide web screen the tabs become the website's top navigation.
+      tabBar={
+        wide
+          ? (props) => {
+              const active = props.state.routes[props.state.index]?.name;
+              return (
+                <SiteNav
+                  active={active}
+                  onNavigate={(name) => {
+                    const route = props.state.routes.find((r) => r.name === name);
+                    if (!route) return;
+                    const e = props.emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+                    if (!e.defaultPrevented && name !== active) props.navigateToTab(route.key);
+                  }}
+                />
+              );
+            }
+          : undefined
+      }
       screenListeners={({ route }) => ({
         // Leaving Picks with unsubmitted changes: ask first.
         tabPress: (e) => {
@@ -41,6 +62,7 @@ export default function TabsLayout() {
       })}
       screenOptions={{
         headerShown: false,
+        tabBarPosition: wide ? 'top' : 'bottom',
         tabBarActiveTintColor: C.accent,
         tabBarInactiveTintColor: C.dim,
         tabBarStyle: { backgroundColor: C.bgRaised, borderTopColor: C.lineSoft },

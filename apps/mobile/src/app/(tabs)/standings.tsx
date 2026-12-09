@@ -87,7 +87,7 @@ export default function Standings() {
   const showWeek = tab !== 'season';
 
   return (
-    <Screen>
+    <Screen wide={tab === 'picks'}>
       <View style={{ gap: 4 }}>
         <Label>
           {current.name} · {current.rules.mode === 'ats' ? 'Against the spread' : 'Straight-up'}

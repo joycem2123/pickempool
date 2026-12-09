@@ -6,6 +6,7 @@ import { api } from '@/lib/api';
 import { setStatusBarStyle } from 'expo-status-bar';
 
 import { Button, Display, Screen } from '@/ui/kit';
+import { useWide } from '@/ui/layout';
 import { BRAND, Lockup } from '@/ui/Logo';
 import { F, R, S, themeMode, themed } from '@/ui/theme';
 
@@ -13,6 +14,7 @@ const USERNAME = /^[a-zA-Z0-9_.]{3,20}$/;
 
 export default function SignIn() {
   const { next } = useLocalSearchParams<{ next?: string }>();
+  const desktop = useWide();
   const [mode, setMode] = useState<'up' | 'in'>('up');
   const [firstName, setFirst] = useState('');
   const [lastName, setLast] = useState('');
@@ -71,16 +73,8 @@ export default function SignIn() {
     }
   }
 
-  return (
-    <Screen bg={BRAND.leather}>
-      <View style={{ paddingTop: S.xxl * 1.5, paddingBottom: S.sm, gap: S.lg, alignItems: 'center' }}>
-        <View accessibilityRole="image" accessibilityLabel="Laces Out">
-          <Lockup size={44} />
-        </View>
-        <Display size={30} style={{ color: BRAND.lace, textAlign: 'center' }}>Pick every game.{'\n'}Beat your friends.</Display>
-        <Text style={styles.tagline}>{mode === 'up' ? 'Create a free account to start or join a pool.' : 'Welcome back.'}</Text>
-      </View>
-      <View style={styles.sheet}>
+  const form = (
+      <View style={[styles.sheet, desktop && styles.sheetDesk]}>
         {mode === 'up' && (
           <>
             <View style={{ flexDirection: 'row', gap: S.md }}>
@@ -119,6 +113,49 @@ export default function SignIn() {
           {mode === 'up' ? 'Already have an account? Sign in' : 'New here? Create an account'}
         </Text>
       </View>
+  );
+
+  if (desktop)
+    return (
+      <Screen bg={BRAND.leather} wide>
+        <View style={styles.desk}>
+          <View style={styles.deskHero}>
+            <View accessibilityRole="image" accessibilityLabel="Laces Out">
+              <Lockup size={56} />
+            </View>
+            <Display size={64} style={{ color: BRAND.lace }}>Pick every game.{'\n'}Beat your friends.</Display>
+            <Text style={[styles.tagline, { textAlign: 'left', fontSize: 18 }]}>NFL pick&apos;em pools that are easy to run and fun to play. Free for players.</Text>
+            <View style={{ gap: S.md, marginTop: S.md }}>
+              {[
+                'Lines lock every Tuesday, no pushes if you want them',
+                'Weekly, season and what-if standings, live on game day',
+                'A commissioner centre for invites, rules and dues',
+              ].map((t) => (
+                <View key={t} style={{ flexDirection: 'row', alignItems: 'center', gap: S.md }}>
+                  <View style={styles.dot} />
+                  <Text style={styles.point}>{t}</Text>
+                </View>
+              ))}
+            </View>
+          </View>
+          <View style={styles.deskForm}>
+            <Text style={styles.formTitle}>{mode === 'up' ? 'Create your free account' : 'Welcome back'}</Text>
+            {form}
+          </View>
+        </View>
+      </Screen>
+    );
+
+  return (
+    <Screen bg={BRAND.leather}>
+      <View style={{ paddingTop: S.xxl * 1.5, paddingBottom: S.sm, gap: S.lg, alignItems: 'center' }}>
+        <View accessibilityRole="image" accessibilityLabel="Laces Out">
+          <Lockup size={44} />
+        </View>
+        <Display size={30} style={{ color: BRAND.lace, textAlign: 'center' }}>Pick every game.{'\n'}Beat your friends.</Display>
+        <Text style={styles.tagline}>{mode === 'up' ? 'Create a free account to start or join a pool.' : 'Welcome back.'}</Text>
+      </View>
+      {form}
     </Screen>
   );
 }
@@ -134,6 +171,13 @@ function Field({ label, ...props }: { label: string } & React.ComponentProps<typ
 
 const styles = themed(() => ({
   sheet: { gap: S.md, marginTop: S.lg },
+  sheetDesk: { marginTop: S.sm },
+  desk: { flexDirection: 'row', alignItems: 'center', gap: 80, minHeight: 760, paddingVertical: 48 },
+  deskHero: { flex: 1, gap: S.xl },
+  deskForm: { width: 440, backgroundColor: 'rgba(0,0,0,0.16)', borderRadius: 24, padding: 36, borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
+  formTitle: { fontFamily: F.bold, fontSize: 22, color: BRAND.lace },
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: BRAND.lace },
+  point: { fontFamily: F.medium, fontSize: 16, color: 'rgba(255,255,255,0.88)' },
   tagline: { fontSize: 15, fontFamily: F.body, color: 'rgba(255,255,255,0.78)', textAlign: 'center' },
   label: { fontSize: 13, fontFamily: F.semi, color: 'rgba(255,255,255,0.85)' },
   hint: { fontSize: 12, color: 'rgba(255,255,255,0.65)', marginTop: -6 },

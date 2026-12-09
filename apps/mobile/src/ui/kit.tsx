@@ -27,6 +27,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { SITE_WIDTH, useWide } from './layout';
 import { BRAND } from './Logo';
 import { C, F, R, S, alpha, inkOn, themeMode, themed } from './theme';
 
@@ -38,6 +39,7 @@ export function Screen({
   header,
   banner,
   bg,
+  wide,
 }: {
   children: ReactNode;
   scroll?: boolean;
@@ -47,25 +49,31 @@ export function Screen({
   banner?: ReactNode;
   /** Paint the whole screen this colour */
   bg?: string;
+  /** On the website, use the full content width (for dashboards and tables) */
+  wide?: boolean;
 }) {
+  const desktop = useWide();
+  // The website has its own navigation bar, so page banners are phone-only.
+  if (desktop) banner = undefined;
+  const column = [styles.column, desktop && { maxWidth: wide ? SITE_WIDTH : 880, paddingHorizontal: S.xxl, paddingTop: S.xl, gap: S.lg }];
   if (banner)
     return (
       <View style={styles.flex}>
         <BannerBar>{banner}</BannerBar>
         <ScrollView style={styles.flex} contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-          <View style={styles.column}>{children}</View>
+          <View style={column}>{children}</View>
         </ScrollView>
       </View>
     );
   return (
-    <SafeAreaView style={[styles.flex, bg != null && { backgroundColor: bg }]} edges={['top']}>
-      {header && <View style={styles.column}>{header}</View>}
+    <SafeAreaView style={[styles.flex, bg != null && { backgroundColor: bg }]} edges={desktop ? [] : ['top']}>
+      {header && <View style={column}>{header}</View>}
       {scroll ? (
         <ScrollView style={[styles.flex, bg != null && { backgroundColor: bg }]} contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-          <View style={styles.column}>{children}</View>
+          <View style={column}>{children}</View>
         </ScrollView>
       ) : (
-        <View style={[styles.flex, styles.column]}>{children}</View>
+        <View style={[styles.flex, ...column]}>{children}</View>
       )}
     </SafeAreaView>
   );
@@ -344,6 +352,7 @@ const ICONS = {
   flame: { ios: 'flame.fill', android: 'local_fire_department', web: 'local_fire_department' },
   snow: { ios: 'snowflake', android: 'ac_unit', web: 'ac_unit' },
   info: { ios: 'info.circle', android: 'info', web: 'info' },
+  chevronLeft: { ios: 'chevron.left', android: 'chevron_left', web: 'chevron_left' },
   chevronDown: { ios: 'chevron.down', android: 'expand_more', web: 'expand_more' },
   chevronUp: { ios: 'chevron.up', android: 'expand_less', web: 'expand_less' },
   chevronRight: { ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' },

@@ -30,12 +30,14 @@ import { useLeagues } from '@/lib/useLeague';
 import { useSeason } from '@/lib/useSeason';
 import { useDraft } from '@/store/draft';
 import { FormDots, SplitBar } from '@/ui/charts';
+import { useWide } from '@/ui/layout';
 import { Body, Button, Card, Empty, Chip, Icon, Label, LiveDot, Loading, Num, Row, Screen, Spacer, Tap, TeamBadge, success, tick } from '@/ui/kit';
 import { C, F, R, S, alpha, themed } from '@/ui/theme';
 import { WeekPicker } from '@/ui/WeekPicker';
 
 
 export default function Picks() {
+  const desktop = useWide();
   const { current } = useLeagues();
   const [weekNo, setWeekNo] = useState<number | undefined>();
   const { me, week: w, slates, loading, reloadWeek } = useSeason(current, weekNo);
@@ -196,7 +198,7 @@ export default function Picks() {
     ) : null;
 
   return (
-    <Screen>
+    <Screen wide={desktop}>
       {header}
       <Row gap={6}>
         <Icon name="lock" size={12} color={C.dim} />
@@ -254,31 +256,57 @@ export default function Picks() {
 
       {submitBar}
 
-      {groups.map((grp) => (
-        <View key={grp.label} style={{ gap: S.sm }}>
-          <Label style={{ marginTop: S.sm }}>{grp.label}</Label>
-          {grp.games.map((g) => (
-            <GameCard
-              key={g.id}
-              game={g}
-              line={w.lines.find((l) => l.gameId === g.id)}
-              rules={rules}
-              side={follower ? undefined : mine[g.id]}
-              changed={!!draft[g.id] && draft[g.id] !== saved[g.id]}
-              myId={myId}
-              locked={!isOpen(g) || follower}
-              slates={slates}
-              leaguePicks={w.picks.filter((p) => p.userId !== myId)}
-              memberCount={w.members.length}
-              onPick={(side) => {
-                if (mine[g.id] !== side) tick();
-                setNotice(null);
-                setEdit((e) => (e.key === key ? { ...e, picks: { ...e.picks, [g.id]: side } } : { key, picks: { [g.id]: side }, guess: null }));
-              }}
-            />
+      {desktop ? (
+        <View style={styles.cardGrid}>
+          {groups.flatMap((grp) => grp.games).map((g) => (
+            <View key={g.id} style={styles.cardCell}>
+              <GameCard
+                game={g}
+                line={w.lines.find((l) => l.gameId === g.id)}
+                rules={rules}
+                side={follower ? undefined : mine[g.id]}
+                changed={!!draft[g.id] && draft[g.id] !== saved[g.id]}
+                myId={myId}
+                locked={!isOpen(g) || follower}
+                slates={slates}
+                leaguePicks={w.picks.filter((p) => p.userId !== myId)}
+                memberCount={w.members.length}
+                onPick={(side) => {
+                  if (mine[g.id] !== side) tick();
+                  setNotice(null);
+                  setEdit((e) => (e.key === key ? { ...e, picks: { ...e.picks, [g.id]: side } } : { key, picks: { [g.id]: side }, guess: null }));
+                }}
+              />
+            </View>
           ))}
         </View>
-      ))}
+      ) : (
+        groups.map((grp) => (
+          <View key={grp.label} style={{ gap: S.sm }}>
+            <Label style={{ marginTop: S.sm }}>{grp.label}</Label>
+            {grp.games.map((g) => (
+              <GameCard
+                key={g.id}
+                game={g}
+                line={w.lines.find((l) => l.gameId === g.id)}
+                rules={rules}
+                side={follower ? undefined : mine[g.id]}
+                changed={!!draft[g.id] && draft[g.id] !== saved[g.id]}
+                myId={myId}
+                locked={!isOpen(g) || follower}
+                slates={slates}
+                leaguePicks={w.picks.filter((p) => p.userId !== myId)}
+                memberCount={w.members.length}
+                onPick={(side) => {
+                  if (mine[g.id] !== side) tick();
+                  setNotice(null);
+                  setEdit((e) => (e.key === key ? { ...e, picks: { ...e.picks, [g.id]: side } } : { key, picks: { [g.id]: side }, guess: null }));
+                }}
+              />
+            ))}
+          </View>
+        ))
+      )}
       {!shown.length && <Body style={{ textAlign: 'center', paddingVertical: S.xl }}>No games here right now.</Body>}
 
       {w.tiebreak && tbGame && !follower && (
@@ -712,6 +740,8 @@ function InsightPanel({ g, insight: i, locked, memberCount, ats }: { g: Game; in
 }
 
 const styles = themed(() => ({
+  cardGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: S.md, alignItems: 'flex-start' },
+  cardCell: { flexBasis: '45%', flexGrow: 1, maxWidth: '49.4%' },
   sub: { fontFamily: F.medium, fontSize: 12, color: C.dim, flexShrink: 1 },
   tally: { flex: 1, borderRadius: R.md, paddingVertical: 8, paddingHorizontal: S.md, flexDirection: 'row', alignItems: 'center', gap: 8 },
   tallyLabel: { fontFamily: F.semi, fontSize: 12 },
