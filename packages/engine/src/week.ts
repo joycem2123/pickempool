@@ -103,17 +103,18 @@ export function selectLockedLine(
     if (!book || home?.point == null) continue;
     const h2h = book.markets.find((m) => m.key === 'h2h');
     let moneylineFavorite: Side | undefined;
-    if (h2h) {
-      const hp = h2h.outcomes.find((o) => o.name === event.home_team)?.price;
-      const ap = h2h.outcomes.find((o) => o.name === event.away_team)?.price;
-      if (hp != null && ap != null && hp !== ap) moneylineFavorite = hp < ap ? 'home' : 'away';
-    }
+    const hp = h2h?.outcomes.find((o) => o.name === event.home_team)?.price;
+    const ap = h2h?.outcomes.find((o) => o.name === event.away_team)?.price;
+    if (hp != null && ap != null && hp !== ap) moneylineFavorite = hp < ap ? 'home' : 'away';
+    const total = book.markets.find((m) => m.key === 'totals')?.outcomes.find((o) => o.name === 'Over')?.point;
     return {
       gameId: event.id,
       homeSpread: home.point,
       moneylineFavorite,
       source: key,
       capturedAt: capturedAt.toISOString(),
+      ...(total != null && { total }),
+      ...(hp != null && ap != null && { homeMoneyline: hp, awayMoneyline: ap }),
     };
   }
   return null;

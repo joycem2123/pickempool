@@ -221,14 +221,22 @@ describe('The Odds API line selection', () => {
         last_update: '',
         markets: [
           { key: 'spreads', outcomes: [{ name: 'Jacksonville Jaguars', price: 1.91, point: -3 }, { name: 'New York Jets', price: 1.91, point: 3 }] },
-          { key: 'h2h', outcomes: [{ name: 'Jacksonville Jaguars', price: 1.65 }, { name: 'New York Jets', price: 2.3 }] },
+          { key: 'h2h', outcomes: [{ name: 'Jacksonville Jaguars', price: -155 }, { name: 'New York Jets', price: 130 }] },
+          { key: 'totals', outcomes: [{ name: 'Over', price: -110, point: 41.5 }, { name: 'Under', price: -110, point: 41.5 }] },
         ],
       },
     ],
   };
   const at = new Date('2026-12-08T17:00:00Z');
   it('prefers Caesars', () => {
-    expect(selectLockedLine(event, at)).toMatchObject({ homeSpread: -3, source: 'williamhill_us', moneylineFavorite: 'home' });
+    expect(selectLockedLine(event, at)).toMatchObject({
+      homeSpread: -3,
+      source: 'williamhill_us',
+      moneylineFavorite: 'home',
+      total: 41.5,
+      homeMoneyline: -155,
+      awayMoneyline: 130,
+    });
   });
   it('falls back to DraftKings when Caesars has no line', () => {
     const noCaesars = { ...event, bookmakers: event.bookmakers.filter((b) => b.key !== 'williamhill_us') };

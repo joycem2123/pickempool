@@ -4,7 +4,7 @@ import { SymbolView } from 'expo-symbols';
 import { ActivityIndicator, View } from 'react-native';
 
 import { api, useLoad } from '@/lib/api';
-import { C } from '@/ui/theme';
+import { C, F } from '@/ui/theme';
 
 type IconName = Parameters<typeof SymbolView>[0]['name'];
 const icon = (name: IconName) =>
@@ -16,8 +16,8 @@ export default function TabsLayout() {
   const me = useLoad(() => api.me(), []);
   if (me.loading) {
     return (
-      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: C.ground }}>
-        <ActivityIndicator color={C.green} />
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: C.bg }}>
+        <ActivityIndicator color={C.accent} />
       </View>
     );
   }
@@ -27,10 +27,11 @@ export default function TabsLayout() {
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: C.green,
-        tabBarInactiveTintColor: C.muted,
-        tabBarStyle: { backgroundColor: C.surface, borderTopColor: C.border },
-        tabBarLabelStyle: { fontWeight: '600' },
+        tabBarActiveTintColor: C.accent,
+        tabBarInactiveTintColor: C.dim,
+        tabBarStyle: { backgroundColor: C.bgRaised, borderTopColor: C.lineSoft },
+        tabBarLabelStyle: { fontFamily: F.semi, fontSize: 11 },
+        sceneStyle: { backgroundColor: C.bg },
       }}>
       <Tabs.Screen name="index" options={{ title: 'Home', tabBarIcon: icon({ ios: 'house', android: 'home', web: 'home' }) }} />
       <Tabs.Screen name="picks" options={{ title: 'Picks', tabBarIcon: icon({ ios: 'checkmark.circle', android: 'check_circle', web: 'check_circle' }) }} />

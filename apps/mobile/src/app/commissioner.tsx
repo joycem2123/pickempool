@@ -8,7 +8,7 @@ import type { Invite } from '@/lib/model';
 import { useLeagues } from '@/lib/useLeague';
 import { Body, Button, Card, Chip, Eyebrow, H1, Screen, Segmented } from '@/ui/kit';
 import { RulesForm } from '@/ui/RulesForm';
-import { C, R, S } from '@/ui/theme';
+import { C, F, R, S } from '@/ui/theme';
 
 type Tab = 'invites' | 'dues' | 'rules';
 
@@ -20,7 +20,7 @@ export default function Commissioner() {
   return (
     <Screen>
       <View style={{ gap: 2 }}>
-        <Eyebrow color={C.orange}>COMMISSIONER CENTRE</Eyebrow>
+        <Eyebrow color={C.push}>COMMISSIONER CENTRE</Eyebrow>
         <H1>{current.name}</H1>
       </View>
       <Segmented
@@ -78,24 +78,24 @@ function Invites({ leagueId, code }: { leagueId: string; code: string }) {
     <>
       <Card>
         <Text style={styles.h2}>Mass import emails</Text>
-        <Body style={{ fontSize: 13 }}>Paste a list: commas, spaces or one per line. "Mike Hall &lt;mike@example.com&gt;" keeps the first name for the greeting.</Body>
+        <Body style={{ fontSize: 13 }}>Paste a list: commas, spaces or one per line. “Mike Hall &lt;mike@example.com&gt;” keeps the first name for the greeting.</Body>
         <TextInput
           accessibilityLabel="Emails to invite"
           multiline
           value={text}
           onChangeText={setText}
           placeholder={'mike@example.com, tara@example.com\nRachel W <rachel@example.com>'}
-          placeholderTextColor={C.muted}
+          placeholderTextColor={C.sub}
           style={[styles.input, { minHeight: 120, textAlignVertical: 'top', paddingTop: 10 }]}
         />
         {parsed.length > 0 && (
           <View style={{ gap: 6 }}>
-            <Text style={{ fontWeight: '600', color: C.ink }}>
+            <Text style={{ fontFamily: F.semi, color: C.text }}>
               {parsed.length} found · {ready.length} ready
             </Text>
             {parsed.slice(0, 12).map((p, i) => (
               <View key={`${p.email}${i}`} style={styles.rowBetween}>
-                <Text style={{ color: C.ink, flexShrink: 1 }} numberOfLines={1}>
+                <Text style={{ color: C.text, flexShrink: 1 }} numberOfLines={1}>
                   {p.email}
                   {p.firstName ? ` · ${p.firstName}` : ''}
                 </Text>
@@ -113,22 +113,22 @@ function Invites({ leagueId, code }: { leagueId: string; code: string }) {
           value={note}
           onChangeText={setNote}
           placeholder="Personal note (optional)"
-          placeholderTextColor={C.muted}
+          placeholderTextColor={C.sub}
           style={styles.input}
         />
         <Button label={`Send ${ready.length} personal invite${ready.length === 1 ? '' : 's'}`} onPress={send} disabled={busy || !ready.length} />
         <Body style={{ fontSize: 12 }}>Each invite is a separate email to one person, never a group email. Or share code {code}.</Body>
-        {msg && <Text style={{ color: msg.startsWith('Not') ? C.redText : C.green, fontWeight: '600' }}>{msg}</Text>}
+        {msg && <Text style={{ color: msg.startsWith('Not') ? C.loss : C.accent, fontFamily: F.semi }}>{msg}</Text>}
       </Card>
 
       <Text style={styles.h2}>Invites</Text>
       {(invites.data ?? []).map((i) => (
         <View key={i.id} style={[styles.listRow, styles.rowBetween]}>
           <View style={{ flexShrink: 1 }}>
-            <Text style={{ fontWeight: '600', color: C.ink }} numberOfLines={1}>
+            <Text style={{ fontFamily: F.semi, color: C.text }} numberOfLines={1}>
               {i.email}
             </Text>
-            <Text style={{ color: C.muted, fontSize: 12 }}>{i.sentAt ? `Sent ${new Date(i.sentAt).toLocaleDateString()}` : 'Not sent yet'}</Text>
+            <Text style={{ color: C.sub, fontSize: 12 }}>{i.sentAt ? `Sent ${new Date(i.sentAt).toLocaleDateString()}` : 'Not sent yet'}</Text>
           </View>
           <Chip label={STATUS[i.status][0]} tone={STATUS[i.status][1]} />
         </View>
@@ -155,19 +155,20 @@ function Dues({ leagueId, amountCents }: { leagueId: string; amountCents: number
       {rows.map((r) => (
         <View key={r.userId} style={[styles.listRow, styles.rowBetween]}>
           <View style={{ flexShrink: 1 }}>
-            <Text style={{ fontWeight: '600', color: C.ink }}>{r.name}</Text>
-            <Text style={{ color: C.muted, fontSize: 12 }}>{r.paid ? r.note ?? 'Paid' : 'Not paid yet'}</Text>
+            <Text style={{ fontFamily: F.semi, color: C.text }}>{r.name}</Text>
+            <Text style={{ color: C.sub, fontSize: 12 }}>{r.paid ? r.note ?? 'Paid' : 'Not paid yet'}</Text>
           </View>
           <Switch
             accessibilityLabel={`${r.name} has paid`}
             value={r.paid}
             onValueChange={(v) => api.setDues(leagueId, r.userId, v).then(dues.reload)}
-            trackColor={{ true: C.green, false: C.inputBorder }}
+            trackColor={{ true: C.accent, false: C.line }}
+            thumbColor={C.text}
           />
         </View>
       ))}
       <Body style={{ fontSize: 12 }}>
-        PickPool doesn't hold or move money between players. Ticking a box is only your record; members see their own status. Every change is logged.
+        PickPool doesn’t hold or move money between players. Ticking a box is only your record; members see their own status. Every change is logged.
       </Body>
     </>
   );
@@ -192,11 +193,11 @@ function Rules({ leagueId, rules, onSaved }: { leagueId: string; rules: LeagueRu
 }
 
 const styles = StyleSheet.create({
-  h2: { fontSize: 16, fontWeight: '700', color: C.ink },
-  input: { minHeight: 46, borderWidth: 1, borderColor: C.inputBorder, borderRadius: R.md, paddingHorizontal: 12, fontSize: 15, color: C.ink, backgroundColor: C.surface },
+  h2: { fontSize: 16, fontFamily: F.bold, color: C.text },
+  input: { minHeight: 46, borderWidth: 1, borderColor: C.line, borderRadius: R.md, paddingHorizontal: 12, fontSize: 15, color: C.text, backgroundColor: C.card },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: S.sm },
-  listRow: { backgroundColor: C.surface, borderWidth: 1, borderColor: C.border, borderRadius: R.md, paddingHorizontal: S.md, minHeight: 56 },
-  bar: { height: 10, backgroundColor: C.segment, borderRadius: 99, overflow: 'hidden' },
-  barFill: { height: '100%', backgroundColor: C.greenBright },
+  listRow: { backgroundColor: C.card, borderWidth: 1, borderColor: C.lineSoft, borderRadius: R.md, paddingHorizontal: S.md, minHeight: 56 },
+  bar: { height: 10, backgroundColor: C.bgRaised, borderRadius: 99, overflow: 'hidden' },
+  barFill: { height: '100%', backgroundColor: C.accent },
 });
 

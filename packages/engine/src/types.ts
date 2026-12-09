@@ -29,6 +29,11 @@ export interface LockedLine {
   moneylineFavorite?: Side;
   /** Bookmaker key the line came from, e.g. "williamhill_us" (Caesars). */
   source: string;
+  /** Over/under total points at the lock, from the same book (for projected scores). */
+  total?: number;
+  /** American moneyline prices at the lock (for win probability). */
+  homeMoneyline?: number;
+  awayMoneyline?: number;
   capturedAt: string;
 }
 

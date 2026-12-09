@@ -49,6 +49,9 @@ const lineFromRow = (l: Row): LockedLine => ({
   moneylineFavorite: l.moneyline_favorite ?? undefined,
   source: l.source,
   capturedAt: l.captured_at,
+  total: l.total == null ? undefined : Number(l.total),
+  homeMoneyline: l.home_moneyline ?? undefined,
+  awayMoneyline: l.away_moneyline ?? undefined,
 });
 
 /** Throw on a database error; list queries return [] rather than null. */

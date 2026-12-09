@@ -11,6 +11,9 @@ interface AppState {
   pending: Record<string, Record<string, Side>>;
   queuePick: (leagueId: string, gameId: string, side: Side) => void;
   clearPick: (leagueId: string, gameId: string) => void;
+  /** Team code; its colours theme the app. Null = PickPool's own colours. */
+  favoriteTeam: string | null;
+  setFavoriteTeam: (code: string | null) => void;
 }
 
 export const useApp = create<AppState>()(
@@ -19,6 +22,8 @@ export const useApp = create<AppState>()(
       leagueId: null,
       setLeague: (leagueId) => set({ leagueId }),
       pending: {},
+      favoriteTeam: null,
+      setFavoriteTeam: (favoriteTeam) => set({ favoriteTeam }),
       queuePick: (leagueId, gameId, side) =>
         set((s) => ({ pending: { ...s.pending, [leagueId]: { ...s.pending[leagueId], [gameId]: side } } })),
       clearPick: (leagueId, gameId) =>

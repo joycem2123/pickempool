@@ -15,11 +15,11 @@ async function get<T>(path: string, params: Record<string, string>): Promise<{ d
 export const fetchEvents = () =>
   get<Pick<OddsApiEvent, 'id' | 'commence_time' | 'home_team' | 'away_team'>[]>('events', { dateFormat: 'iso' });
 
-/** Spreads + moneylines from Caesars and the backup books. Costs 2 credits (2 markets, 1 region-equivalent). */
+/** Spreads, moneylines and totals from Caesars and the backup books. Costs 3 credits (3 markets, 1 region-equivalent). */
 export const fetchOdds = () =>
   get<OddsApiEvent[]>('odds', {
     bookmakers: LINE_SOURCES.join(','),
-    markets: 'spreads,h2h',
+    markets: 'spreads,h2h,totals',
     oddsFormat: 'american',
     dateFormat: 'iso',
   });

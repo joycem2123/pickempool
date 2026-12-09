@@ -2,7 +2,7 @@ import type { LeagueRules } from '@pickpool/engine';
 import { StyleSheet, Switch, Text, View } from 'react-native';
 
 import { Segmented } from './kit';
-import { C, S } from './theme';
+import { C, F, S } from './theme';
 
 /** League rule settings, shared by Create league and the commissioner centre. */
 export function RulesForm({ rules, onChange }: { rules: LeagueRules; onChange: (r: LeagueRules) => void }) {
@@ -31,7 +31,8 @@ export function RulesForm({ rules, onChange }: { rules: LeagueRules; onChange: (
               accessibilityLabel="No pushes"
               value={rules.noPush}
               onValueChange={(noPush) => set({ noPush })}
-              trackColor={{ true: C.green, false: C.inputBorder }}
+              trackColor={{ true: C.accent, false: C.line }}
+            thumbColor={C.text}
             />
           </View>
           {rules.noPush ? (
@@ -93,15 +94,15 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 }
 
 const styles = StyleSheet.create({
-  label: { fontSize: 13, fontWeight: '600', color: C.ink },
-  help: { fontSize: 12, color: C.muted, lineHeight: 17 },
+  label: { fontSize: 13, fontFamily: F.semi, color: C.text },
+  help: { fontSize: 12, color: C.sub, lineHeight: 17 },
   switchRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: S.md,
-    backgroundColor: C.surface,
+    backgroundColor: C.card,
     borderWidth: 1,
-    borderColor: C.border,
+    borderColor: C.lineSoft,
     borderRadius: 12,
     padding: S.md,
   },

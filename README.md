@@ -13,6 +13,13 @@ Same stack as Clutch Up: Expo (iPhone + web from one codebase), Supabase, a test
 | `supabase/cron.sql` | Schedules for the three jobs (run once in the SQL editor) |
 | `apps/mobile` | Expo Router app. Runs on demo data until Supabase keys are set |
 
+## App highlights
+
+- **Insights on every game**, from data we already store: win probability (Caesars moneyline), projected score (total + spread), each team's ATS form, home/road and favourite/underdog splits, streaks, rematches, short weeks and byes, and how the league picked (revealed at kickoff).
+- **Your season on Home**: rank and movement, record, win rate vs the league, weekly points chart, last-10 form, your best and worst teams, favourite/underdog and contrarian splits, and badges.
+- **Team theme**: pick a favourite team and the app takes on its colours (`src/lib/teamTheme.ts`).
+- **Demo mode** runs a generated 2026 season with the clock set to Sunday afternoon, so there are finished, live and upcoming games whenever it is opened.
+
 ## Decisions
 
 - **Lines:** The Odds API, Caesars (`williamhill_us`). Backup: DraftKings, then FanDuel. If no book has a line, the game can't be picked against the spread until one appears (retried hourly).

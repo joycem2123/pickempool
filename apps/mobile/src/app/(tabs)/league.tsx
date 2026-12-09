@@ -1,68 +1,104 @@
+import { teamInfo } from '@pickpool/engine';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { Share, StyleSheet, Text, View } from 'react-native';
 
 import { api } from '@/lib/api';
 import { rulesSummary } from '@/lib/rules';
 import { useLeagues } from '@/lib/useLeague';
-import { Body, Button, Card, Chip, Eyebrow, H1, Screen } from '@/ui/kit';
-import { C, S } from '@/ui/theme';
+import { useApp } from '@/store/app';
+import { Button, Card, Chip, Display, Icon, Label, Row, Screen, SectionTitle, Spacer, Tap, TeamBadge } from '@/ui/kit';
+import { C, F, R, S, alpha } from '@/ui/theme';
 
 export default function LeagueTab() {
   const { list, current, setLeague } = useLeagues();
+  const favorite = useApp((s) => s.favoriteTeam);
+
   if (!current) {
     return (
       <Screen>
-        <H1>League</H1>
-        <Button label="+ Create league" onPress={() => router.push('/new-league')} />
+        <Display size={40}>League</Display>
+        <Button label="Create league" icon="plus" onPress={() => router.push('/new-league')} />
         <Button label="Join with code" kind="secondary" onPress={() => router.push('/join-league')} />
       </Screen>
     );
   }
   const commish = current.myRole !== 'member';
+
   return (
     <Screen>
-      <View style={{ gap: 2 }}>
-        <Eyebrow>{current.memberCount} members</Eyebrow>
-        <H1>{current.name}</H1>
+      <View style={{ gap: 4 }}>
+        <Label>
+          {current.memberCount} players · {current.season} season
+        </Label>
+        <Display size={38}>{current.name}</Display>
       </View>
 
       {commish && (
-        <Pressable accessibilityRole="button" onPress={() => router.push('/commissioner')} style={styles.commish}>
-          <Eyebrow color={C.amber}>COMMISSIONER CENTRE</Eyebrow>
-          <Text style={{ color: '#fff', fontSize: 16, fontWeight: '700' }}>Invites, dues and league rules</Text>
-          <Text style={{ color: C.navyText, fontSize: 13 }}>Import emails, send personal invites, tick off who has paid you.</Text>
-        </Pressable>
+        <Tap haptic onPress={() => router.push('/commissioner')}>
+          <LinearGradient colors={[C.heroFrom, C.card]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={[styles.commish, { borderColor: alpha(C.accent, 0.3) }]}>
+            <View style={[styles.commishIcon, { backgroundColor: C.accent }]}>
+              <Icon name="shield" color={C.accentInk} size={22} />
+            </View>
+            <View style={{ flex: 1, gap: 2 }}>
+              <Label color={C.accent}>Commissioner centre</Label>
+              <Text style={styles.title}>Invites, dues and rules</Text>
+              <Text style={styles.meta}>Import emails, send personal invites, tick off who has paid you.</Text>
+            </View>
+            <Icon name="chevronRight" color={C.sub} />
+          </LinearGradient>
+        </Tap>
       )}
 
-      <Card>
-        <Text style={styles.h2}>Invite code</Text>
-        <View style={styles.rowBetween}>
+      <Card style={{ gap: S.md }}>
+        <Label>Invite code</Label>
+        <Row>
           <Text style={styles.code}>{current.inviteCode}</Text>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => Share.share({ message: `Join ${current.name} on PickPool with code ${current.inviteCode}` })}>
-            <Text style={{ color: C.green, fontWeight: '700' }}>Share</Text>
-          </Pressable>
-        </View>
+          <Spacer />
+          <Button
+            small
+            icon="share"
+            label="Share"
+            onPress={() => Share.share({ message: `Join ${current.name} on PickPool with code ${current.inviteCode}` })}
+          />
+        </Row>
       </Card>
 
-      <Card>
-        <Text style={styles.h2}>Rules</Text>
+      <SectionTitle title="Rules" />
+      <Card style={{ gap: S.md }}>
         {rulesSummary(current.rules).map((r) => (
-          <Body key={r}>• {r}</Body>
+          <Row key={r} gap={S.md} style={{ alignItems: 'flex-start' }}>
+            <View style={[styles.ruleDot, { backgroundColor: C.accent }]} />
+            <Text style={styles.rule}>{r}</Text>
+          </Row>
         ))}
       </Card>
 
+      <SectionTitle title="Your team" />
+      <Tap haptic onPress={() => router.push('/team')} style={styles.rowCard}>
+        {favorite ? <TeamBadge team={favorite} size={40} /> : <View style={styles.emptyBadge}><Icon name="star" color={C.dim} /></View>}
+        <View style={{ flex: 1 }}>
+          <Text style={styles.title}>{favorite ? `${teamInfo(favorite).market} ${teamInfo(favorite).nickname}` : 'Choose your team'}</Text>
+          <Text style={styles.meta}>{favorite ? 'Your app is wearing their colours' : 'Theme the app in their colours'}</Text>
+        </View>
+        <Icon name="chevronRight" color={C.dim} />
+      </Tap>
+
       {list.length > 1 && (
-        <Card>
-          <Text style={styles.h2}>Switch league</Text>
+        <>
+          <SectionTitle title="Switch league" />
           {list.map((l) => (
-            <Pressable key={l.id} accessibilityRole="button" onPress={() => setLeague(l.id)} style={[styles.rowBetween, { minHeight: 44 }]}>
-              <Text style={{ fontSize: 15, fontWeight: l.id === current.id ? '700' : '500', color: C.ink }}>{l.name}</Text>
-              {l.id === current.id && <Chip label="SHOWING" />}
-            </Pressable>
+            <Tap key={l.id} haptic onPress={() => setLeague(l.id)} style={[styles.rowCard, l.id === current.id && { borderColor: alpha(C.accent, 0.4) }]}>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.title}>{l.name}</Text>
+                <Text style={styles.meta}>
+                  {l.memberCount} players · {l.rules.mode === 'ats' ? 'Against the spread' : 'Straight-up'}
+                </Text>
+              </View>
+              {l.id === current.id ? <Chip label="Showing" tone="accent" /> : <Icon name="chevronRight" color={C.dim} />}
+            </Tap>
           ))}
-        </Card>
+        </>
       )}
 
       {!api.demo && <Button label="Sign out" kind="secondary" onPress={() => api.signOut().then(() => router.replace('/sign-in'))} />}
@@ -71,8 +107,22 @@ export default function LeagueTab() {
 }
 
 const styles = StyleSheet.create({
-  commish: { backgroundColor: C.navy, borderRadius: 16, padding: S.lg, gap: 4 },
-  h2: { fontSize: 16, fontWeight: '700', color: C.ink },
-  rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: S.sm },
-  code: { fontSize: 28, fontWeight: '700', letterSpacing: 4, color: C.ink },
+  commish: { flexDirection: 'row', alignItems: 'center', gap: S.md, borderRadius: R.lg, borderWidth: 1, padding: S.lg },
+  commishIcon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
+  title: { fontFamily: F.bold, fontSize: 15, color: C.text },
+  meta: { fontFamily: F.medium, fontSize: 12, color: C.dim },
+  code: { fontFamily: F.displayHeavy, fontSize: 36, letterSpacing: 6, color: C.text },
+  ruleDot: { width: 6, height: 6, borderRadius: 3, marginTop: 7 },
+  rule: { fontFamily: F.body, fontSize: 14, lineHeight: 20, color: C.text, flex: 1 },
+  rowCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: S.md,
+    backgroundColor: C.card,
+    borderWidth: 1,
+    borderColor: C.lineSoft,
+    borderRadius: R.lg,
+    padding: S.md,
+  },
+  emptyBadge: { width: 40, height: 40, borderRadius: 12, backgroundColor: C.cardHi, alignItems: 'center', justifyContent: 'center' },
 });

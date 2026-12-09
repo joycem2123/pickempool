@@ -5,3 +5,4 @@ export * from './standings.ts';
 export * from './whatif.ts';
 export * from './week.ts';
 export * from './teams.ts';
+export * from './insights.ts';

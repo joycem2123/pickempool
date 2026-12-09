@@ -5,7 +5,7 @@ import { StyleSheet, Text, TextInput } from 'react-native';
 import { api } from '@/lib/api';
 import { useApp } from '@/store/app';
 import { Body, Button, Screen } from '@/ui/kit';
-import { C, R } from '@/ui/theme';
+import { C, F, R } from '@/ui/theme';
 
 export default function JoinLeague() {
   const [code, setCode] = useState('');
@@ -33,9 +33,9 @@ export default function JoinLeague() {
         placeholder="SUNPL7"
         autoCapitalize="characters"
         style={styles.code}
-        placeholderTextColor={C.inputBorder}
+        placeholderTextColor={C.line}
       />
-      {error && <Text style={{ color: C.redText }}>{error}</Text>}
+      {error && <Text style={{ color: C.loss }}>{error}</Text>}
       <Button label="Join league" onPress={join} disabled={code.length !== 6} />
       <Body style={{ fontSize: 13 }}>Joining mid-season? You start from the current week.</Body>
     </Screen>
@@ -46,13 +46,13 @@ const styles = StyleSheet.create({
   code: {
     height: 64,
     borderWidth: 2,
-    borderColor: C.green,
+    borderColor: C.accent,
     borderRadius: R.md,
     textAlign: 'center',
     fontSize: 28,
-    fontWeight: '700',
+    fontFamily: F.bold,
     letterSpacing: 8,
-    backgroundColor: C.surface,
-    color: C.ink,
+    backgroundColor: C.card,
+    color: C.text,
   },
 });

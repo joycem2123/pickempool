@@ -49,6 +49,9 @@ Deno.serve(async (req) => {
       moneyline_favorite: line.moneylineFavorite ?? null,
       source: line.source,
       captured_at: line.capturedAt,
+      total: line.total ?? null,
+      home_moneyline: line.homeMoneyline ?? null,
+      away_moneyline: line.awayMoneyline ?? null,
     });
   }
   if (rows.length) {
