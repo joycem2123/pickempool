@@ -205,6 +205,15 @@ function Weekly({
   const rows = weekRows(data, rules);
   const clock = now();
   const showPushes = !(rules.noPush || rules.mode === 'su');
+  // The tiebreaker game's actual total, once it's final, to show how far off each guess was.
+  const tbGame = data.tiebreak ? data.games.find((g) => g.id === data.tiebreak!.gameId) : undefined;
+  const tbTotal = tbGame?.status === 'final' && tbGame.homeScore != null && tbGame.awayScore != null ? tbGame.homeScore + tbGame.awayScore : null;
+  const tbOff = (id: string) => {
+    const g = data.tiebreak?.guesses[id];
+    if (g == null || tbTotal == null) return null;
+    return g - tbTotal;
+  };
+  const offLabel = (d: number) => (d === 0 ? 'exact' : `${Math.abs(d)} ${d > 0 ? 'over' : 'under'}`);
   const tbShown = (id: string) =>
     data.tiebreak?.guesses[id] != null && (id === myId || data.games.find((g) => g.id === data.tiebreak!.gameId)?.status !== 'scheduled');
   const remaining = data.games.filter((g) => g.status !== 'final').length;
@@ -212,6 +221,34 @@ function Weekly({
   const leader = data.games.some((g) => g.status === 'final') ? rows[0] : undefined;
   return (
     <>
+      {desktop ? (
+        <StoryCard
+          title={remaining ? `Week ${data.week} so far` : `Week ${data.week} in review`}
+          story={story}
+          loading={storyLoading}
+          glow={leader ? C.gold : undefined}
+          lead={
+            leader && (
+              <View style={styles.lead}>
+                <Row gap={S.sm}>
+                  <Icon name="trophy" color={C.gold} size={18} />
+                  <Label color={C.gold}>{remaining ? 'Leading the week' : `Week ${data.week} winner`}</Label>
+                </Row>
+                <Row gap={S.md}>
+                  <Avatar name={nameOf(data, leader.userId)} size={56} ring={C.gold} />
+                  <View style={{ flex: 1, gap: 2 }}>
+                    <Text style={styles.big} numberOfLines={2}>{leader.userId === myId ? 'You' : nameOf(data, leader.userId)}</Text>
+                    <Text style={styles.secondary}>
+                      {leader.wins}-{leader.losses} · {leader.points} pts · {remaining ? `${remaining} to play` : 'Final'}
+                    </Text>
+                  </View>
+                </Row>
+              </View>
+            )
+          }
+        />
+      ) : (
+        <>
       {leader && (
         <Card glow={C.gold} style={{ flexDirection: 'row', alignItems: 'center', gap: S.md }}>
           <Avatar name={nameOf(data, leader.userId)} size={48} ring={C.gold} />
@@ -226,9 +263,11 @@ function Weekly({
         </Card>
       )}
       <StoryCard title={remaining ? `Week ${data.week} so far` : `Week ${data.week} in review`} story={story} loading={storyLoading} />
+        </>
+      )}
       {desktop ? (
         <DeskTable
-          columns={[showPushes ? 'W-L-P' : 'W-L', 'Pts', 'TB']}
+          columns={[showPushes ? 'W-L-P' : 'W-L', 'Pts', tbTotal != null ? `TB · ${tbTotal}` : 'TB']}
           stripLabel="Picks this week"
           stripHead={data.games.map((g) => teamCode(g.awayTeam) + ' ' + teamCode(g.homeTeam))}
           rows={rows.map((r) => ({
@@ -237,7 +276,20 @@ function Weekly({
             name: nameOf(data, r.userId),
             me: r.userId === myId,
             autoPicks: r.autoPicks,
-            cells: [`${r.wins}-${r.losses}${showPushes ? `-${r.pushes}` : ''}`, String(r.points), tbShown(r.userId) ? String(data.tiebreak!.guesses[r.userId]) : '–'],
+            cells: [
+              `${r.wins}-${r.losses}${showPushes ? `-${r.pushes}` : ''}`,
+              String(r.points),
+              tbShown(r.userId) ? (
+                <View style={{ alignItems: 'flex-end' }}>
+                  <Text style={styles.td}>{data.tiebreak!.guesses[r.userId]}</Text>
+                  {tbOff(r.userId) != null && (
+                    <Text style={[styles.tbOff, tbOff(r.userId) === 0 && { color: C.win }]}>{offLabel(tbOff(r.userId)!)}</Text>
+                  )}
+                </View>
+              ) : (
+                '–'
+              ),
+            ],
             strip: data.games.map((g, i) => {
               const pk = r.picks[i]!;
               const visible = r.userId === myId || isPickPublic(g, data.games, clock);
@@ -269,7 +321,7 @@ function Weekly({
           autoPicks={r.autoPicks}
           secondary={`${r.wins}-${r.losses}${rules.noPush || rules.mode === 'su' ? '' : `-${r.pushes}`}${r.pending ? ` · ${r.pending} in play` : ''}${
             data.tiebreak?.guesses[r.userId] != null && (r.userId === myId || data.games.find((g) => g.id === data.tiebreak!.gameId)?.status !== 'scheduled')
-              ? ` · TB ${data.tiebreak.guesses[r.userId]}`
+              ? ` · TB ${data.tiebreak.guesses[r.userId]}${tbOff(r.userId) != null ? ` (${offLabel(tbOff(r.userId)!)})` : ''}`
               : ''
           }`}
         />
@@ -320,6 +372,35 @@ function Season({
   const podium = rows.slice(0, 3);
   return (
     <>
+      {desktop ? (
+        <StoryCard
+          title={story ? `Season so far · through Week ${story.week}` : 'Season so far'}
+          story={story}
+          loading={storyLoading}
+          lead={
+            <View style={{ width: 380 }}>
+            <View style={[styles.podium, { marginTop: 0 }]}>
+              {[podium[1], podium[0], podium[2]].map((r, i) =>
+                r ? (
+                  <View key={r.userId} style={[styles.step, { height: [126, 152, 118][i] }]}>
+                    <Avatar name={nameOf(first, r.userId)} size={i === 1 ? 54 : 44} ring={[C.sub, C.gold, C.bronze][i]} />
+                    <Text style={styles.podiumName} numberOfLines={1}>
+                      {r.userId === myId ? 'You' : nameOf(first, r.userId)}
+                    </Text>
+                    <Num size={i === 1 ? 26 : 22} color={[C.sub, C.gold, C.bronze][i]}>
+                      {r.points}
+                    </Num>
+                  </View>
+                ) : (
+                  <View key={i} style={{ flex: 1 }} />
+                ),
+              )}
+            </View>
+            </View>
+          }
+        />
+      ) : (
+        <>
       <View style={styles.podium}>
         {[podium[1], podium[0], podium[2]].map((r, i) =>
           r ? (
@@ -338,6 +419,8 @@ function Season({
         )}
       </View>
       <StoryCard title={story ? `Season so far · through Week ${story.week}` : 'Season so far'} story={story} loading={storyLoading} />
+        </>
+      )}
       {desktop ? (
         <DeskTable
           columns={['W-L', 'Wks won', 'Back', 'Pts']}
@@ -552,7 +635,7 @@ function DeskTable({
   columns: string[];
   stripLabel: string;
   stripHead: string[];
-  rows: { userId: string; rank: string; change?: number; name: string; me: boolean; autoPicks: number; cells: string[]; strip: React.ReactNode[] }[];
+  rows: { userId: string; rank: string; change?: number; name: string; me: boolean; autoPicks: number; cells: React.ReactNode[]; strip: React.ReactNode[] }[];
 }) {
   const ptsCol = columns.indexOf('Pts');
   return (
@@ -561,7 +644,7 @@ function DeskTable({
         <Text style={[styles.th, { width: 44 }]}>#</Text>
         <Text style={[styles.th, styles.tName]}>Player</Text>
         {columns.map((c) => (
-          <Text key={c} style={[styles.th, { width: COL_W, textAlign: 'right' }]}>
+          <Text key={c} style={[styles.th, { width: COL_W, textAlign: 'right' }]} numberOfLines={1}>
             {c}
           </Text>
         ))}
@@ -599,15 +682,21 @@ function DeskTable({
             {!!r.autoPicks && (
               <View style={styles.auto} accessibilityLabel={`${r.autoPicks} auto picks`}>
                 <Icon name="robot" size={11} color={C.sub} />
-                <Text style={styles.autoText}>{r.autoPicks}</Text>
+                <Text style={styles.autoText}>{r.autoPicks} auto</Text>
               </View>
             )}
           </View>
-          {r.cells.map((c, i) => (
-            <Text key={columns[i]} style={[styles.td, { width: COL_W }, i === ptsCol && styles.tdPts]}>
-              {c}
-            </Text>
-          ))}
+          {r.cells.map((c, i) =>
+            typeof c === 'string' ? (
+              <Text key={columns[i]} style={[styles.td, { width: COL_W }, i === ptsCol && styles.tdPts]}>
+                {c}
+              </Text>
+            ) : (
+              <View key={columns[i]} style={{ width: COL_W }}>
+                {c}
+              </View>
+            ),
+          )}
           <View style={styles.strip}>{r.strip}</View>
         </View>
       ))}
@@ -753,6 +842,7 @@ const styles = themed(() => ({
   th: { fontFamily: F.semi, fontSize: 11, letterSpacing: 0.6, textTransform: 'uppercase', color: C.dim },
   tName: { width: 230 },
   td: { fontFamily: F.semi, fontSize: 15, color: C.sub, textAlign: 'right' },
+  tbOff: { fontFamily: F.semi, fontSize: 11, color: C.dim },
   tdPts: { fontFamily: F.displayHeavy, fontSize: 22, color: C.text },
   strip: { flex: 1, flexDirection: 'row', gap: 4, marginLeft: S.md, justifyContent: 'flex-start' },
   stripHead: { flex: 1, maxWidth: 40, minWidth: 26, fontSize: 9, letterSpacing: 0, textAlign: 'center' },
@@ -772,6 +862,7 @@ const styles = themed(() => ({
   name: { fontFamily: F.bold, fontSize: 15, color: C.text },
   secondary: { fontFamily: F.medium, fontSize: 12, color: C.dim },
   big: { fontFamily: F.bold, fontSize: 18, color: C.text },
+  lead: { width: 280, gap: S.md, justifyContent: 'center' },
   back: { fontFamily: F.semi, fontSize: 13, color: C.dim, minWidth: 34, textAlign: 'right' },
   podium: { flexDirection: 'row', alignItems: 'flex-end', gap: S.sm, marginTop: S.sm },
   step: {
