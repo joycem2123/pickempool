@@ -1,7 +1,9 @@
 import { BarlowCondensed_600SemiBold, BarlowCondensed_700Bold, BarlowCondensed_800ExtraBold } from '@expo-google-fonts/barlow-condensed';
+import { SpaceGrotesk_700Bold } from '@expo-google-fonts/space-grotesk';
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_800ExtraBold, useFonts } from '@expo-google-fonts/inter';
 import { teamInfo } from '@pickpool/engine';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import Head from 'expo-router/head';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
@@ -22,6 +24,7 @@ export default function RootLayout() {
     BarlowCondensed_600SemiBold,
     BarlowCondensed_700Bold,
     BarlowCondensed_800ExtraBold,
+    SpaceGrotesk_700Bold,
   });
   const team = useApp((s) => s.favoriteTeam);
   const appearance = useApp((s) => s.appearance);
@@ -43,6 +46,10 @@ export default function RootLayout() {
 
   return (
     <ThemeProvider value={navTheme}>
+      <Head>
+        <title>Laces Out · NFL pick&apos;em pools</title>
+        <meta name="theme-color" content="#7A3B1C" />
+      </Head>
       <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
       <Stack
         key={`${mode}-${team ?? 'pickpool'}`}

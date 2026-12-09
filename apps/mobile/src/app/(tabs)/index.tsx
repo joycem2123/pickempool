@@ -14,6 +14,7 @@ import { useSeason } from '@/lib/useSeason';
 import { useApp } from '@/store/app';
 import { RankLine, WeeklyBars } from '@/ui/charts';
 import { LeagueSelect } from '@/ui/LeagueSelect';
+import { LogoPill } from '@/ui/Logo';
 import { MyInvites } from '@/ui/MyInvites';
 import {
   Avatar,
@@ -63,6 +64,14 @@ export default function Home() {
   return (
     <Screen>
       <Row>
+        <LogoPill size={18} />
+        <Spacer />
+        {api.demo && <Chip label="Demo data" tone="gold" />}
+        <Tap onPress={() => router.push('/settings')} accessibilityLabel="Settings" style={styles.gear}>
+          <Icon name="gear" color={C.sub} size={20} />
+        </Tap>
+      </Row>
+      <Row>
         <Tap onPress={() => router.push('/team')} accessibilityLabel="Choose your team">
           {favorite ? <TeamBadge team={favorite} size={42} /> : <Avatar name={me?.name ?? '?'} size={42} ring={C.accent} />}
         </Tap>
@@ -70,11 +79,6 @@ export default function Home() {
           <Label>{greeting()}</Label>
           <Text style={styles.name}>{me?.name ?? 'Welcome'}</Text>
         </View>
-        <Spacer />
-        {api.demo && <Chip label="Demo data" tone="gold" />}
-        <Tap onPress={() => router.push('/settings')} accessibilityLabel="Settings" style={styles.gear}>
-          <Icon name="gear" color={C.sub} size={20} />
-        </Tap>
       </Row>
 
       <MyInvites />

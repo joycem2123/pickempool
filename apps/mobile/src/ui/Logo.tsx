@@ -1,7 +1,7 @@
-import { Text, View } from 'react-native';
+import { Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Rect } from 'react-native-svg';
 
-import { C, F } from '@/ui/theme';
+import { F } from '@/ui/theme';
 
 /** Laces Out brand colours: football leather and white laces. */
 export const BRAND = { leather: '#7A3B1C', lace: '#FFFFFF' };
@@ -18,21 +18,36 @@ export function LacesMark({ size = 40, color = BRAND.lace }: { size?: number; co
   );
 }
 
-/** The app icon look: white laces on a leather tile. */
-export function LacesIcon({ size = 44 }: { size?: number }) {
+/** White laces and "laces out" in the brand font, side by side (put it on leather). */
+function Lockup({ size }: { size: number }) {
   return (
-    <View style={{ width: size, height: size, borderRadius: size * 0.24, backgroundColor: BRAND.leather, alignItems: 'center', justifyContent: 'center' }}>
-      <LacesMark size={size * 0.62} />
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: size * 0.32 }}>
+      <LacesMark size={size * 1.4} />
+      <Text style={{ fontFamily: F.brand, fontSize: size, lineHeight: size * 1.15, color: BRAND.lace, letterSpacing: -size * 0.02 }}>laces out</Text>
     </View>
   );
 }
 
-/** Icon plus the "laces out" wordmark. */
-export function Logo({ size = 40 }: { size?: number }) {
+/** The brand banner: the lockup on a leather tile, as in the logo design. */
+export function LogoBanner({ size = 40, height, style }: { size?: number; height?: number; style?: StyleProp<ViewStyle> }) {
   return (
-    <View accessibilityRole="image" accessibilityLabel="Laces Out" style={{ flexDirection: 'row', alignItems: 'center', gap: size * 0.3 }}>
-      <LacesIcon size={size} />
-      <Text style={{ fontFamily: F.display, fontSize: size * 0.72, color: C.text, letterSpacing: 0.3 }}>LACES OUT</Text>
+    <View
+      accessibilityRole="image"
+      accessibilityLabel="Laces Out"
+      style={[{ backgroundColor: BRAND.leather, borderRadius: 20, height: height ?? size * 3, alignItems: 'center', justifyContent: 'center' }, style]}>
+      <Lockup size={size} />
+    </View>
+  );
+}
+
+/** A compact leather pill with the lockup, for headers. */
+export function LogoPill({ size = 18 }: { size?: number }) {
+  return (
+    <View
+      accessibilityRole="image"
+      accessibilityLabel="Laces Out"
+      style={{ backgroundColor: BRAND.leather, borderRadius: 999, paddingVertical: size * 0.45, paddingHorizontal: size * 0.8, alignSelf: 'flex-start' }}>
+      <Lockup size={size} />
     </View>
   );
 }

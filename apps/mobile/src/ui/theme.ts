@@ -106,6 +106,8 @@ export const F = {
   display: 'BarlowCondensed_700Bold',
   displayHeavy: 'BarlowCondensed_800ExtraBold',
   displayMedium: 'BarlowCondensed_600SemiBold',
+  /** The Laces Out wordmark */
+  brand: 'SpaceGrotesk_700Bold',
 } as const;
 
 // ---------------------------------------------------------------- colour maths

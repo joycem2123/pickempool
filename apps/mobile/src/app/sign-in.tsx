@@ -4,7 +4,7 @@ import { Text, TextInput, View } from 'react-native';
 
 import { api } from '@/lib/api';
 import { Body, Button, H1, Screen } from '@/ui/kit';
-import { Logo } from '@/ui/Logo';
+import { LogoBanner } from '@/ui/Logo';
 import { C, F, R, S, themed } from '@/ui/theme';
 
 const USERNAME = /^[a-zA-Z0-9_.]{3,20}$/;
@@ -65,7 +65,7 @@ export default function SignIn() {
   return (
     <Screen>
       <View style={{ paddingTop: S.xxl, gap: S.md }}>
-        <Logo size={44} />
+        <LogoBanner size={40} height={128} />
         <H1>Pick every game.{'\n'}Beat your friends.</H1>
         <Body style={{ color: C.sub }}>{mode === 'up' ? 'Create a free account to start or join a pool.' : 'Welcome back.'}</Body>
       </View>
