@@ -1,11 +1,13 @@
-import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 
 import { api } from '@/lib/api';
-import { Body, Button, H1, Screen } from '@/ui/kit';
-import { LogoBanner } from '@/ui/Logo';
-import { C, F, R, S, themed } from '@/ui/theme';
+import { setStatusBarStyle } from 'expo-status-bar';
+
+import { Button, Display, Screen } from '@/ui/kit';
+import { BRAND, Lockup } from '@/ui/Logo';
+import { F, R, S, themeMode, themed } from '@/ui/theme';
 
 const USERNAME = /^[a-zA-Z0-9_.]{3,20}$/;
 
@@ -19,6 +21,13 @@ export default function SignIn() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Light status bar text on the leather background.
+  useFocusEffect(
+    useCallback(() => {
+      setStatusBarStyle('light');
+      return () => setStatusBarStyle(themeMode() === 'dark' ? 'light' : 'dark');
+    }, []),
+  );
   const [taken, setTaken] = useState<{ name: string; free: boolean } | null>(null);
 
   // Check the username shortly after typing stops.
@@ -63,11 +72,13 @@ export default function SignIn() {
   }
 
   return (
-    <Screen>
-      <View style={{ paddingTop: S.xxl, gap: S.md }}>
-        <LogoBanner size={40} height={128} />
-        <H1>Pick every game.{'\n'}Beat your friends.</H1>
-        <Body style={{ color: C.sub }}>{mode === 'up' ? 'Create a free account to start or join a pool.' : 'Welcome back.'}</Body>
+    <Screen bg={BRAND.leather}>
+      <View style={{ paddingTop: S.xxl * 1.5, paddingBottom: S.sm, gap: S.lg, alignItems: 'center' }}>
+        <View accessibilityRole="image" accessibilityLabel="Laces Out">
+          <Lockup size={44} />
+        </View>
+        <Display size={30} style={{ color: BRAND.lace, textAlign: 'center' }}>Pick every game.{'\n'}Beat your friends.</Display>
+        <Text style={styles.tagline}>{mode === 'up' ? 'Create a free account to start or join a pool.' : 'Welcome back.'}</Text>
       </View>
       <View style={styles.sheet}>
         {mode === 'up' && (
@@ -90,15 +101,16 @@ export default function SignIn() {
                 autoComplete="username-new"
                 placeholder="How friends find you"
               />
-              {status && <Text style={{ fontSize: 12, fontFamily: F.semi, color: status.ok ? C.win : C.loss }}>{status.text}</Text>}
+              {status && <Text style={{ fontSize: 12, fontFamily: F.semi, color: status.ok ? '#B9F3C9' : '#FFCABF' }}>{status.text}</Text>}
             </View>
           </>
         )}
         <Field label="Email" value={email} onChangeText={setEmail} autoComplete="email" keyboardType="email-address" autoCapitalize="none" />
         <Field label="Password" value={password} onChangeText={setPassword} secureTextEntry autoComplete={mode === 'up' ? 'new-password' : 'password'} />
         {mode === 'up' && <Text style={styles.hint}>At least 8 characters.</Text>}
-        {error && <Text style={{ color: C.loss }}>{error}</Text>}
+        {error && <Text style={{ color: '#FFCABF', fontFamily: F.semi }}>{error}</Text>}
         <Button
+          kind="lace"
           label={mode === 'up' ? 'Create account' : 'Sign in'}
           onPress={submit}
           disabled={busy || !email || password.length < 8 || (mode === 'up' && !canSignUp)}
@@ -115,15 +127,16 @@ function Field({ label, ...props }: { label: string } & React.ComponentProps<typ
   return (
     <View style={{ gap: 6 }}>
       <Text style={styles.label}>{label}</Text>
-      <TextInput accessibilityLabel={label} style={styles.input} placeholderTextColor={C.dim} {...props} />
+      <TextInput accessibilityLabel={label} style={styles.input} placeholderTextColor="rgba(255,255,255,0.45)" {...props} />
     </View>
   );
 }
 
 const styles = themed(() => ({
-  sheet: { backgroundColor: C.card, borderRadius: 24, padding: S.xxl, gap: S.md, marginTop: S.lg },
-  label: { fontSize: 13, fontFamily: F.semi, color: C.text },
-  hint: { fontSize: 12, color: C.dim, marginTop: -6 },
-  input: { height: 48, borderWidth: 1, borderColor: C.line, borderRadius: R.md, paddingHorizontal: 14, fontSize: 16, color: C.text },
-  switch: { textAlign: 'center', color: C.accent, fontFamily: F.semi, paddingVertical: S.sm },
+  sheet: { gap: S.md, marginTop: S.lg },
+  tagline: { fontSize: 15, fontFamily: F.body, color: 'rgba(255,255,255,0.78)', textAlign: 'center' },
+  label: { fontSize: 13, fontFamily: F.semi, color: 'rgba(255,255,255,0.85)' },
+  hint: { fontSize: 12, color: 'rgba(255,255,255,0.65)', marginTop: -6 },
+  input: { height: 50, borderWidth: 1, borderColor: 'rgba(255,255,255,0.22)', backgroundColor: 'rgba(0,0,0,0.18)', borderRadius: R.md, paddingHorizontal: 14, fontSize: 16, color: BRAND.lace },
+  switch: { textAlign: 'center', color: BRAND.lace, fontFamily: F.semi, paddingVertical: S.sm, textDecorationLine: 'underline' },
 }));
