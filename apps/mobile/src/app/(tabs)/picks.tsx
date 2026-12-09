@@ -16,7 +16,7 @@ import {
   type TeamForm,
 } from '@pickpool/engine';
 import { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { Text, TextInput, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { api } from '@/lib/api';
@@ -28,7 +28,7 @@ import { useSeason } from '@/lib/useSeason';
 import { useApp } from '@/store/app';
 import { FormDots, Ring, SplitBar, visibleTeamColor } from '@/ui/charts';
 import { Body, Card, Chip, Display, Icon, Label, LiveDot, Loading, Num, Pills, Row, Screen, Spacer, Tap, TeamBadge, success, tick } from '@/ui/kit';
-import { C, F, R, S, alpha } from '@/ui/theme';
+import { C, F, R, S, alpha, themed } from '@/ui/theme';
 
 type Filter = 'all' | 'open' | 'live' | 'final';
 
@@ -328,7 +328,7 @@ function GameCard({
           ) : null}
           {top && graded.result === 'pending' && !live && (
             <Row gap={6} style={{ flex: 1 }}>
-              <Icon name={top.tone === 'cold' ? 'snow' : top.tone === 'hot' ? 'flame' : 'info'} size={14} color={top.tone === 'cold' ? C.info : top.tone === 'hot' ? '#FF8A3D' : C.sub} />
+              <Icon name={top.tone === 'cold' ? 'snow' : top.tone === 'hot' ? 'flame' : 'info'} size={14} color={top.tone === 'cold' ? C.info : top.tone === 'hot' ? C.hot : C.sub} />
               <Text style={styles.headline} numberOfLines={2}>
                 {top.text}
               </Text>
@@ -477,7 +477,7 @@ function InsightPanel({ g, insight: i, locked, memberCount, ats }: { g: Game; in
           <Label>Key trends</Label>
           {i.facts.slice(0, 5).map((f) => (
             <Row key={f.text} gap={8} style={{ alignItems: 'flex-start' }}>
-              <View style={[styles.factDot, { backgroundColor: f.tone === 'hot' ? '#FF8A3D' : f.tone === 'cold' ? C.info : C.sub }]} />
+              <View style={[styles.factDot, { backgroundColor: f.tone === 'hot' ? C.hot : f.tone === 'cold' ? C.info : C.sub }]} />
               <Text style={styles.fact}>{f.text}</Text>
             </Row>
           ))}
@@ -514,7 +514,7 @@ function InsightPanel({ g, insight: i, locked, memberCount, ats }: { g: Game; in
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   sub: { fontFamily: F.medium, fontSize: 12, color: C.dim, flexShrink: 1 },
   tally: { flex: 1, borderRadius: R.md, paddingVertical: 8, paddingHorizontal: S.md, flexDirection: 'row', alignItems: 'center', gap: 8 },
   tallyLabel: { fontFamily: F.semi, fontSize: 12 },
@@ -567,4 +567,4 @@ const styles = StyleSheet.create({
     color: C.text,
     backgroundColor: C.bgRaised,
   },
-});
+}));

@@ -14,6 +14,9 @@ interface AppState {
   /** Team code; its colours theme the app. Null = PickPool's own colours. */
   favoriteTeam: string | null;
   setFavoriteTeam: (code: string | null) => void;
+  /** Light (default), dark, or follow the phone's setting */
+  appearance: 'light' | 'dark' | 'system';
+  setAppearance: (a: 'light' | 'dark' | 'system') => void;
 }
 
 export const useApp = create<AppState>()(
@@ -24,6 +27,8 @@ export const useApp = create<AppState>()(
       pending: {},
       favoriteTeam: null,
       setFavoriteTeam: (favoriteTeam) => set({ favoriteTeam }),
+      appearance: 'light',
+      setAppearance: (appearance) => set({ appearance }),
       queuePick: (leagueId, gameId, side) =>
         set((s) => ({ pending: { ...s.pending, [leagueId]: { ...s.pending[leagueId], [gameId]: side } } })),
       clearPick: (leagueId, gameId) =>

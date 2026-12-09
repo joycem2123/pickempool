@@ -1,8 +1,8 @@
 import type { LeagueRules } from '@pickpool/engine';
-import { StyleSheet, Switch, Text, View } from 'react-native';
+import { Switch, Text, View } from 'react-native';
 
 import { Segmented } from './kit';
-import { C, F, S } from './theme';
+import { C, F, S, themed } from './theme';
 
 /** League rule settings, shared by Create league and the commissioner centre. */
 export function RulesForm({ rules, onChange }: { rules: LeagueRules; onChange: (r: LeagueRules) => void }) {
@@ -93,7 +93,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   label: { fontSize: 13, fontFamily: F.semi, color: C.text },
   help: { fontSize: 12, color: C.sub, lineHeight: 17 },
   switchRow: {
@@ -106,4 +106,4 @@ const styles = StyleSheet.create({
     borderRadius: 12,
     padding: S.md,
   },
-});
+}));

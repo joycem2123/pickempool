@@ -1,14 +1,13 @@
 import { teamInfo } from '@pickpool/engine';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { Share, StyleSheet, Text, View } from 'react-native';
+import { Share, Text, View } from 'react-native';
 
-import { api } from '@/lib/api';
 import { rulesSummary } from '@/lib/rules';
 import { useLeagues } from '@/lib/useLeague';
 import { useApp } from '@/store/app';
 import { Button, Card, Chip, Display, Icon, Label, Row, Screen, SectionTitle, Spacer, Tap, TeamBadge } from '@/ui/kit';
-import { C, F, R, S, alpha } from '@/ui/theme';
+import { C, F, R, S, alpha, themed } from '@/ui/theme';
 
 export default function LeagueTab() {
   const { list, current, setLeague } = useLeagues();
@@ -101,12 +100,22 @@ export default function LeagueTab() {
         </>
       )}
 
-      {!api.demo && <Button label="Sign out" kind="secondary" onPress={() => api.signOut().then(() => router.replace('/sign-in'))} />}
+      <SectionTitle title="Settings" />
+      <Tap haptic onPress={() => router.push('/settings')} style={styles.rowCard}>
+        <View style={styles.emptyBadge}>
+          <Icon name="gear" color={C.sub} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Text style={styles.title}>Appearance and account</Text>
+          <Text style={styles.meta}>Light or dark mode, your team, sign out</Text>
+        </View>
+        <Icon name="chevronRight" color={C.dim} />
+      </Tap>
     </Screen>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   commish: { flexDirection: 'row', alignItems: 'center', gap: S.md, borderRadius: R.lg, borderWidth: 1, padding: S.lg },
   commishIcon: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   title: { fontFamily: F.bold, fontSize: 15, color: C.text },
@@ -125,4 +134,4 @@ const styles = StyleSheet.create({
     padding: S.md,
   },
   emptyBadge: { width: 40, height: 40, borderRadius: 12, backgroundColor: C.cardHi, alignItems: 'center', justifyContent: 'center' },
-});
+}));

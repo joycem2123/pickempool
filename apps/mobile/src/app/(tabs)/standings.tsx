@@ -10,14 +10,14 @@ import {
   type Side,
 } from '@pickpool/engine';
 import { useMemo, useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { api, useLoad } from '@/lib/api';
 import type { WeekData } from '@/lib/model';
 import { useLeagues } from '@/lib/useLeague';
 import { Ring, visibleTeamColor } from '@/ui/charts';
 import { Avatar, Body, Button, Card, Display, Icon, Label, Loading, Num, Row, Screen, Segmented, Spacer, Tap, TeamBadge } from '@/ui/kit';
-import { C, F, R, S, alpha } from '@/ui/theme';
+import { C, F, R, S, alpha, themed } from '@/ui/theme';
 
 type Tab = 'weekly' | 'season' | 'whatif';
 
@@ -166,11 +166,11 @@ function Season({ weeks, rules, myId }: { weeks: WeekData[]; rules: LeagueRules;
         {[podium[1], podium[0], podium[2]].map((r, i) =>
           r ? (
             <View key={r.userId} style={[styles.step, { height: [118, 146, 104][i] }]}>
-              <Avatar name={nameOf(first, r.userId)} size={i === 1 ? 54 : 44} ring={[C.sub, C.gold, '#CD7F32'][i]} />
+              <Avatar name={nameOf(first, r.userId)} size={i === 1 ? 54 : 44} ring={[C.sub, C.gold, C.bronze][i]} />
               <Text style={styles.podiumName} numberOfLines={1}>
                 {r.userId === myId ? 'You' : nameOf(first, r.userId)}
               </Text>
-              <Num size={i === 1 ? 26 : 22} color={[C.sub, C.gold, '#CD7F32'][i]}>
+              <Num size={i === 1 ? 26 : 22} color={[C.sub, C.gold, C.bronze][i]}>
                 {r.points}
               </Num>
             </View>
@@ -288,7 +288,7 @@ function WhatIf({ data, rules, myId }: { data: WeekData; rules: LeagueRules; myI
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -335,4 +335,4 @@ const styles = StyleSheet.create({
   },
   toggleText: { fontFamily: F.display, fontSize: 18, color: C.sub, flex: 1 },
   liveScore: { fontFamily: F.display, fontSize: 18, color: C.dim },
-});
+}));

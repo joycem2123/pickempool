@@ -1,11 +1,11 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, TextInput } from 'react-native';
+import { Text, TextInput } from 'react-native';
 
 import { api } from '@/lib/api';
 import { useApp } from '@/store/app';
 import { Body, Button, Screen } from '@/ui/kit';
-import { C, F, R } from '@/ui/theme';
+import { C, F, R, themed } from '@/ui/theme';
 
 export default function JoinLeague() {
   const [code, setCode] = useState('');
@@ -42,7 +42,7 @@ export default function JoinLeague() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   code: {
     height: 64,
     borderWidth: 2,
@@ -55,4 +55,4 @@ const styles = StyleSheet.create({
     backgroundColor: C.card,
     color: C.text,
   },
-});
+}));

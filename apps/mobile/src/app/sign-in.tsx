@@ -1,10 +1,10 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { Text, TextInput, View } from 'react-native';
 
 import { api } from '@/lib/api';
 import { Body, Button, H1, Screen } from '@/ui/kit';
-import { C, F, R, S } from '@/ui/theme';
+import { C, F, R, S, themed } from '@/ui/theme';
 
 export default function SignIn() {
   const { next } = useLocalSearchParams<{ next?: string }>();
@@ -68,9 +68,9 @@ function Field({ label, ...props }: { label: string } & React.ComponentProps<typ
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   sheet: { backgroundColor: C.card, borderRadius: 24, padding: S.xxl, gap: S.md, marginTop: S.lg },
   label: { fontSize: 13, fontFamily: F.semi, color: C.text },
   input: { height: 48, borderWidth: 1, borderColor: C.line, borderRadius: R.md, paddingHorizontal: 14, fontSize: 16, color: C.text },
   switch: { textAlign: 'center', color: C.accent, fontFamily: F.semi, paddingVertical: S.sm },
-});
+}));

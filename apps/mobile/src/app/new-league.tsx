@@ -1,13 +1,13 @@
 import { DEFAULT_RULES, type LeagueRules } from '@pickpool/engine';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { Text, TextInput, View } from 'react-native';
 
 import { api } from '@/lib/api';
 import { useApp } from '@/store/app';
 import { Body, Button, Screen } from '@/ui/kit';
 import { RulesForm } from '@/ui/RulesForm';
-import { C, F, R, S } from '@/ui/theme';
+import { C, F, R, S, themed } from '@/ui/theme';
 
 export default function CreateLeague() {
   const [name, setName] = useState('');
@@ -43,7 +43,7 @@ export default function CreateLeague() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   label: { fontSize: 13, fontFamily: F.semi, color: C.text },
   input: { height: 48, borderWidth: 1, borderColor: C.line, borderRadius: R.md, paddingHorizontal: 14, fontSize: 16, backgroundColor: C.card, color: C.text, marginTop: S.xs },
-});
+}));

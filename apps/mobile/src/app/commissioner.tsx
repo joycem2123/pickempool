@@ -1,6 +1,6 @@
 import type { LeagueRules } from '@pickpool/engine';
 import { useState } from 'react';
-import { StyleSheet, Switch, Text, TextInput, View } from 'react-native';
+import { Switch, Text, TextInput, View } from 'react-native';
 
 import { api, useLoad } from '@/lib/api';
 import { parseEmails } from '@/lib/emails';
@@ -8,7 +8,7 @@ import type { Invite } from '@/lib/model';
 import { useLeagues } from '@/lib/useLeague';
 import { Body, Button, Card, Chip, Eyebrow, H1, Screen, Segmented } from '@/ui/kit';
 import { RulesForm } from '@/ui/RulesForm';
-import { C, F, R, S } from '@/ui/theme';
+import { C, F, R, S, themed } from '@/ui/theme';
 
 type Tab = 'invites' | 'dues' | 'rules';
 
@@ -192,12 +192,12 @@ function Rules({ leagueId, rules, onSaved }: { leagueId: string; rules: LeagueRu
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   h2: { fontSize: 16, fontFamily: F.bold, color: C.text },
   input: { minHeight: 46, borderWidth: 1, borderColor: C.line, borderRadius: R.md, paddingHorizontal: 12, fontSize: 15, color: C.text, backgroundColor: C.card },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: S.sm },
   listRow: { backgroundColor: C.card, borderWidth: 1, borderColor: C.lineSoft, borderRadius: R.md, paddingHorizontal: S.md, minHeight: 56 },
   bar: { height: 10, backgroundColor: C.bgRaised, borderRadius: 99, overflow: 'hidden' },
   barFill: { height: '100%', backgroundColor: C.accent },
-});
+}));
 

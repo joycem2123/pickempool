@@ -25,7 +25,7 @@ import Animated, {
 } from 'react-native-reanimated';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { C, F, R, S, alpha, inkOn } from './theme';
+import { C, F, R, S, alpha, inkOn, themed } from './theme';
 
 // ---------------------------------------------------------------- layout
 
@@ -272,9 +272,9 @@ const tones = (): Record<Tone, [string, string]> => ({
   loss: [C.lossSoft, C.loss],
   push: [C.pushSoft, C.push],
   info: [C.infoSoft, C.info],
-  live: ['rgba(255,59,78,0.15)', C.live],
-  neutral: ['rgba(255,255,255,0.06)', C.sub],
-  gold: ['rgba(255,203,82,0.13)', C.gold],
+  live: [C.liveSoft, C.live],
+  neutral: [C.overlay, C.sub],
+  gold: [C.goldSoft, C.gold],
 });
 
 export function Chip({ label, tone = 'neutral', style }: { label: string; tone?: Tone | 'green' | 'orange' | 'blue' | 'red' | 'gray'; style?: StyleProp<ViewStyle> }) {
@@ -313,6 +313,10 @@ const ICONS = {
   plus: { ios: 'plus', android: 'add', web: 'add' },
   swap: { ios: 'arrow.left.arrow.right', android: 'swap_horiz', web: 'swap_horiz' },
   chart: { ios: 'chart.bar.fill', android: 'leaderboard', web: 'leaderboard' },
+  gear: { ios: 'gearshape.fill', android: 'settings', web: 'settings' },
+  sun: { ios: 'sun.max.fill', android: 'light_mode', web: 'light_mode' },
+  moon: { ios: 'moon.fill', android: 'dark_mode', web: 'dark_mode' },
+  phone: { ios: 'iphone', android: 'smartphone', web: 'smartphone' },
 } satisfies Record<string, SymbolName>;
 export type IconName = keyof typeof ICONS;
 
@@ -334,7 +338,7 @@ export function TeamBadge({ team, size = 40 }: { team: string; size?: number }) 
         alignItems: 'center',
         justifyContent: 'center',
         borderWidth: 1,
-        borderColor: 'rgba(255,255,255,0.12)',
+        borderColor: C.badgeEdge,
         overflow: 'hidden',
       }}>
       <View style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: size * 0.16, backgroundColor: t.accent, opacity: 0.9 }} />
@@ -398,7 +402,7 @@ export function Stat({ label, value, sub, tone, style }: { label: string; value:
 
 // ---------------------------------------------------------------- styles
 
-export const styles = StyleSheet.create({
+export const styles = themed(() => ({
   flex: { flex: 1, backgroundColor: C.bg },
   scroll: { paddingBottom: 56 },
   column: { width: '100%', maxWidth: 760, alignSelf: 'center', paddingHorizontal: S.lg, paddingTop: S.md, gap: S.md },
@@ -426,4 +430,4 @@ export const styles = StyleSheet.create({
   chip: { borderRadius: R.pill, paddingHorizontal: 8, paddingVertical: 3, alignSelf: 'flex-start' },
   chipText: { fontFamily: F.bold, fontSize: 10.5, letterSpacing: 0.6, textTransform: 'uppercase' },
   stat: { flex: 1, backgroundColor: C.card, borderWidth: 1, borderColor: C.lineSoft, borderRadius: R.lg, padding: S.md, gap: 2, minWidth: 140 },
-});
+}));

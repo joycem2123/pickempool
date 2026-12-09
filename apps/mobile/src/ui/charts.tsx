@@ -2,7 +2,7 @@ import { teamInfo } from '@pickpool/engine';
 import { Text, View } from 'react-native';
 import Svg, { Circle, Defs, G, Line, LinearGradient, Rect, Stop } from 'react-native-svg';
 
-import { C, F, alpha, luminance } from './theme';
+import { C, F, alpha, luminance, themeMode } from './theme';
 
 /** Progress ring, e.g. picks made this week. */
 export function Ring({
@@ -26,7 +26,7 @@ export function Ring({
   return (
     <View style={{ width: size, height: size, alignItems: 'center', justifyContent: 'center' }}>
       <Svg width={size} height={size} style={{ position: 'absolute', transform: [{ rotate: '-90deg' }] }}>
-        <Circle cx={size / 2} cy={size / 2} r={r} stroke="rgba(255,255,255,0.08)" strokeWidth={stroke} fill="none" />
+        <Circle cx={size / 2} cy={size / 2} r={r} stroke={C.track} strokeWidth={stroke} fill="none" />
         <Circle
           cx={size / 2}
           cy={size / 2}
@@ -74,7 +74,7 @@ export function WeeklyBars({
           return (
             <G key={d.week}>
               <Rect x={x} y={height - h} width={bw} height={h} rx={1.2} fill={d.points === best ? 'url(#bar)' : alpha(C.accent, 0.28)} />
-              <Line x1={x - 0.3} x2={x + bw + 0.3} y1={avgY} y2={avgY} stroke="rgba(255,255,255,0.55)" strokeWidth={0.6} />
+              <Line x1={x - 0.3} x2={x + bw + 0.3} y1={avgY} y2={avgY} stroke={C.avgLine} strokeWidth={0.6} />
             </G>
           );
         })}
@@ -150,5 +150,7 @@ export function FormDots({ marks, size = 18 }: { marks: ('W' | 'L' | 'T' | 'P')[
 /** A team's colour that still shows up on the dark background (its secondary colour if the primary is too dark). */
 export function visibleTeamColor(team: string): string {
   const t = teamInfo(team);
-  return luminance(t.color) < 45 ? t.accent : t.color;
+  // Dark mode: swap a near-black primary for the secondary. Light mode: swap a very pale one.
+  if (themeMode() === 'dark') return luminance(t.color) < 45 ? t.accent : t.color;
+  return luminance(t.color) > 200 ? t.accent : t.color;
 }

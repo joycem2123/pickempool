@@ -1,14 +1,14 @@
 import { BarlowCondensed_600SemiBold, BarlowCondensed_700Bold, BarlowCondensed_800ExtraBold } from '@expo-google-fonts/barlow-condensed';
 import { Inter_400Regular, Inter_500Medium, Inter_600SemiBold, Inter_700Bold, Inter_800ExtraBold, useFonts } from '@expo-google-fonts/inter';
-import { DarkTheme, Stack, ThemeProvider } from 'expo-router';
+import { teamInfo } from '@pickpool/engine';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-
-import '@/lib/teamTheme';
+import { useColorScheme } from 'react-native';
 
 import { useApp } from '@/store/app';
-import { C, F } from '@/ui/theme';
+import { C, F, applyTheme } from '@/ui/theme';
 
 SplashScreen.preventAutoHideAsync();
 
@@ -24,8 +24,13 @@ export default function RootLayout() {
     BarlowCondensed_800ExtraBold,
   });
   const team = useApp((s) => s.favoriteTeam);
+  const appearance = useApp((s) => s.appearance);
+  const system = useColorScheme();
+  const mode = appearance === 'system' ? (system === 'dark' ? 'dark' : 'light') : appearance;
 
-  // lib/teamTheme re-colours the app when this changes; the Stack key remounts it.
+  // Re-colour for the mode and favourite team (no-op unless one changed); the Stack key
+  // below remounts the app so every screen picks up the new colours.
+  applyTheme(mode, team ? teamInfo(team) : null);
 
   const ready = fontsLoaded || !!fontError;
   useEffect(() => {
@@ -33,13 +38,14 @@ export default function RootLayout() {
   }, [ready]);
   if (!ready) return null;
 
-  const navTheme = { ...DarkTheme, colors: { ...DarkTheme.colors, background: C.bg, card: C.bg, primary: C.accent, text: C.text, border: C.lineSoft } };
+  const base = mode === 'dark' ? DarkTheme : DefaultTheme;
+  const navTheme = { ...base, colors: { ...base.colors, background: C.bg, card: C.bg, primary: C.accent, text: C.text, border: C.lineSoft } };
 
   return (
     <ThemeProvider value={navTheme}>
-      <StatusBar style="light" />
+      <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
       <Stack
-        key={team ?? 'default'}
+        key={`${mode}-${team ?? 'pickpool'}`}
         screenOptions={{
           headerStyle: { backgroundColor: C.bg },
           headerShadowVisible: false,
@@ -54,6 +60,7 @@ export default function RootLayout() {
         <Stack.Screen name="join/[token]" options={{ title: 'Join league' }} />
         <Stack.Screen name="commissioner" options={{ title: 'Commissioner centre' }} />
         <Stack.Screen name="team" options={{ title: 'Your team', presentation: 'modal' }} />
+        <Stack.Screen name="settings" options={{ title: 'Settings' }} />
       </Stack>
     </ThemeProvider>
   );

@@ -2,7 +2,7 @@ import { teamCode, teamInfo, type Badge } from '@pickpool/engine';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 
 import { api } from '@/lib/api';
 import { now } from '@/lib/clock';
@@ -34,7 +34,7 @@ import {
   TeamBadge,
   type IconName,
 } from '@/ui/kit';
-import { C, F, R, S, alpha } from '@/ui/theme';
+import { C, F, R, S, alpha, inkOn, themed } from '@/ui/theme';
 
 export default function Home() {
   const { list, current, setLeague, loading: leaguesLoading } = useLeagues();
@@ -72,6 +72,9 @@ export default function Home() {
         </View>
         <Spacer />
         {api.demo && <Chip label="Demo data" tone="gold" />}
+        <Tap onPress={() => router.push('/settings')} accessibilityLabel="Settings" style={styles.gear}>
+          <Icon name="gear" color={C.sub} size={20} />
+        </Tap>
       </Row>
 
       {!favorite && (
@@ -358,7 +361,7 @@ function Season({ stats: s, memberCount, league, currentWeek }: { stats: Stats; 
             <Text style={styles.legend}>Your points</Text>
           </Row>
           <Row gap={6}>
-            <View style={{ width: 12, height: 2, backgroundColor: 'rgba(255,255,255,0.6)' }} />
+            <View style={{ width: 12, height: 2, backgroundColor: C.avgLine }} />
             <Text style={styles.legend}>League average</Text>
           </Row>
           <Spacer />
@@ -407,9 +410,9 @@ function Season({ stats: s, memberCount, league, currentWeek }: { stats: Stats; 
           const got = earned.has(b.id);
           const detail = s.badges.find((x) => x.id === b.id)?.detail;
           return (
-            <View key={b.id} style={[styles.badge, got && { borderColor: 'rgba(255,203,82,0.5)', backgroundColor: 'rgba(255,203,82,0.07)' }]}>
+            <View key={b.id} style={[styles.badge, got && { borderColor: alpha(C.gold, 0.5), backgroundColor: C.goldSoft }]}>
               <View style={[styles.badgeIcon, { backgroundColor: got ? C.gold : C.cardHi }]}>
-                <Icon name={b.icon} color={got ? '#1A1300' : C.dim} size={20} />
+                <Icon name={b.icon} color={got ? inkOn(C.gold) : C.dim} size={20} />
               </View>
               <Text style={[styles.badgeLabel, !got && { color: C.sub }]}>{b.label}</Text>
               <Text style={styles.badgeHow} numberOfLines={2}>
@@ -423,8 +426,9 @@ function Season({ stats: s, memberCount, league, currentWeek }: { stats: Stats; 
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   name: { fontFamily: F.bold, fontSize: 18, color: C.text },
+  gear: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: C.card, borderWidth: 1, borderColor: C.lineSoft },
   teamPrompt: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -474,4 +478,4 @@ const styles = StyleSheet.create({
   leagueIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   leagueName: { fontFamily: F.bold, fontSize: 15, color: C.text },
   leagueMeta: { fontFamily: F.medium, fontSize: 12, color: C.dim },
-});
+}));

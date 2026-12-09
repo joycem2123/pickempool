@@ -1,11 +1,11 @@
 import { TEAMS, type TeamInfo } from '@pickpool/engine';
 import { router } from 'expo-router';
-import { StyleSheet, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { useApp } from '@/store/app';
 import { visibleTeamColor } from '@/ui/charts';
 import { Body, Button, Display, Icon, Label, Screen, Tap, TeamBadge, success } from '@/ui/kit';
-import { C, F, R, S, alpha } from '@/ui/theme';
+import { C, F, R, S, alpha, themed } from '@/ui/theme';
 
 const DIVISIONS = ['AFC East', 'AFC North', 'AFC South', 'AFC West', 'NFC East', 'NFC North', 'NFC South', 'NFC West'];
 
@@ -69,7 +69,7 @@ export default function TeamPicker() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themed(() => ({
   grid: { flexDirection: 'row', gap: S.sm },
   team: {
     flex: 1,
@@ -83,4 +83,4 @@ const styles = StyleSheet.create({
   },
   nick: { fontFamily: F.semi, fontSize: 12, color: C.text, maxWidth: '92%' },
   check: { position: 'absolute', top: 6, right: 6, width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
-});
+}));
