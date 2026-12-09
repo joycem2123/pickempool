@@ -93,15 +93,48 @@ export function tiebreakGame(weekGames: Game[]): Game | undefined {
   return [...weekGames].sort((a, b) => Date.parse(a.kickoff) - Date.parse(b.kickoff) || a.id.localeCompare(b.id)).at(-1);
 }
 
-/** When picks on a game lock under the league's pick deadline. */
+/** Sunday picks reveal: 1:00 PM Eastern on the week's Sunday. */
+export const REVEAL_HOUR = 13;
+
+/**
+ * When everyone's pick on a game becomes visible to the league. Thursday and Saturday games
+ * show at their own kickoff; every Sunday and Monday game shows at 1:00 PM ET Sunday (or at
+ * kickoff, for a morning game like London).
+ */
+export function revealTime(game: Game, weekGames: Game[]): number {
+  const own = Date.parse(game.kickoff);
+  const start = mainSlateStart(weekGames);
+  if (start == null || own < start) return own;
+  const at = new Date(start);
+  const local = new Date(at.getTime() + tzOffsetMinutes(at, LOCK_TIMEZONE) * 60000);
+  const reveal = zonedTime(local.getUTCFullYear(), local.getUTCMonth() + 1, local.getUTCDate(), REVEAL_HOUR).getTime();
+  return Math.min(own, reveal);
+}
+
+/** Whether the league can see everyone's pick on a game. */
+export function isPickPublic(game: Game, weekGames: Game[], now: Date): boolean {
+  return game.status !== 'scheduled' || now.getTime() >= revealTime(game, weekGames);
+}
+
+/** The moment every Sunday and Monday pick is public (null when the week has no Sunday games). */
+export function sundayReveal(weekGames: Game[]): number | null {
+  const sunday = weekGames.find((g) => easternWeekday(g.kickoff) === 0);
+  return sunday ? revealTime(sunday, weekGames) : null;
+}
+
+/**
+ * When picks on a game lock under the league's pick deadline. A pick also locks once it is
+ * public, so nobody can copy a pick that is already showing.
+ */
 export function pickLockTime(game: Game, weekGames: Game[], rules: Pick<LeagueRules, 'pickLock'>): number {
   const own = Date.parse(game.kickoff);
-  if (rules.pickLock === 'first-game') return Math.min(...weekGames.map((g) => Date.parse(g.kickoff)));
-  if (rules.pickLock === 'sunday') {
+  let lock = own;
+  if (rules.pickLock === 'first-game') lock = Math.min(...weekGames.map((g) => Date.parse(g.kickoff)));
+  else if (rules.pickLock === 'sunday') {
     const start = mainSlateStart(weekGames);
-    return start != null && own >= start ? start : own;
+    lock = start != null && own >= start ? start : own;
   }
-  return own;
+  return Math.min(lock, revealTime(game, weekGames));
 }
 
 /** Whether a member can still change their pick on a game. */

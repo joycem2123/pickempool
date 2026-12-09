@@ -99,7 +99,7 @@ AsyncStorage.getAllKeys()
   .catch(() => {});
 
 // Reads are cached; anything that changes data refreshes what's on screen afterwards.
-const READS = new Set(['me', 'leagues', 'weeks', 'week', 'seasonWeeks', 'joinRequests', 'searchPeople', 'following', 'personLeagues', 'person', 'dues', 'invites', 'usernameAvailable', 'story']);
+const READS = new Set(['me', 'leagues', 'weeks', 'week', 'seasonWeeks', 'joinRequests', 'searchPeople', 'following', 'personLeagues', 'person', 'dues', 'invites', 'usernameAvailable', 'story', 'pendingUserInvites', 'myUserInvites']);
 const AUTH = new Set(['signIn', 'signUp', 'signOut']);
 export const api: Api = new Proxy(base, {
   get(target, prop, receiver) {

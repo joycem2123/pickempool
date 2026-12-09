@@ -6,6 +6,9 @@ import {
   type LockedLine,
   type Pick,
   isPickLocked,
+  isPickPublic,
+  revealTime,
+  sundayReveal,
   seasonStandings,
   tiebreakGame,
   weeklyStandings,
@@ -34,7 +37,20 @@ describe('pick deadline', () => {
     expect(isPickLocked(week[2]!, week, { pickLock: 'sunday' }, fri)).toBe(false);
     expect(isPickLocked(week[2]!, week, { pickLock: 'sunday' }, sunAfternoon)).toBe(true);
     expect(isPickLocked(week[3]!, week, { pickLock: 'sunday' }, sunAfternoon)).toBe(true);
-    expect(isPickLocked(week[3]!, week, { pickLock: 'kickoff' }, sunAfternoon)).toBe(false);
+    expect(isPickLocked(week[3]!, week, { pickLock: 'kickoff' }, new Date('2026-12-13T17:30:00Z'))).toBe(false);
+  });
+  it('every Sunday and Monday pick goes public, and locks, at 1:00 PM ET Sunday', () => {
+    const noon = new Date('2026-12-13T17:00:00Z');
+    const onePm = new Date('2026-12-13T18:00:00Z');
+    expect(new Date(revealTime(week[3]!, week)).toISOString()).toBe('2026-12-13T18:00:00.000Z');
+    expect(isPickPublic(week[0]!, week, new Date('2026-12-11T01:15:00Z'))).toBe(true);
+    expect(isPickPublic(week[3]!, week, noon)).toBe(false);
+    expect(isPickPublic(week[3]!, week, onePm)).toBe(true);
+    expect(isPickLocked(week[3]!, week, { pickLock: 'kickoff' }, onePm)).toBe(true);
+    expect(sundayReveal(week)).toBe(onePm.getTime());
+    // A London morning game shows at its own kickoff.
+    const london = { ...week[1]!, id: 'ldn', kickoff: '2026-12-13T14:30:00Z' };
+    expect(revealTime(london, [...week, london])).toBe(Date.parse(london.kickoff));
   });
   it('the tiebreaker game is the last game of the week (Monday night)', () => {
     expect(tiebreakGame(games)?.id).toBe('mon');
@@ -42,11 +58,11 @@ describe('pick deadline', () => {
 });
 
 describe('autopick', () => {
-  it('fills in only Sunday-onward games; a missed Thursday game is a loss', () => {
+  it('fills in every missed game, Thursday included', () => {
     const [row] = weeklyStandings({ memberIds: ['u'], games, lines, picks: [], rules: rules({ missedPick: 'home' }) });
-    expect(row!.picks.find((p) => p.gameId === 'thu')).toMatchObject({ autoPicked: false, result: 'loss' });
-    expect(row!.autoPicks).toBe(3);
-    expect(row!.wins).toBe(2); // sun1 and mon: home covered
+    expect(row!.picks.find((p) => p.gameId === 'thu')).toMatchObject({ autoPicked: true, result: 'win' });
+    expect(row!.autoPicks).toBe(3); // the Thursday autopick doesn't count toward the autopick count
+    expect(row!.wins).toBe(3); // thu, sun1 and mon: home covered
   });
   it("uses each member's own choice: home and away mirror each other", () => {
     const rows = weeklyStandings({ memberIds: ['h', 'a'], games, lines, picks: [], rules: rules(), autoPicks: { h: 'home', a: 'away' } });
@@ -54,9 +70,9 @@ describe('autopick', () => {
     const a = rows.find((r) => r.userId === 'a')!;
     expect(h.autoPicks).toBe(3);
     expect(a.autoPicks).toBe(3);
-    // Every Sunday-onward game goes to one of them (no pushes); the Thursday miss is a loss for both.
-    expect(h.wins + a.wins).toBe(3);
-    expect(h.picks.find((p) => p.gameId === 'thu')).toMatchObject({ autoPicked: false, result: 'loss' });
+    // Every game goes to one of them (no pushes), Thursday included.
+    expect(h.wins + a.wins).toBe(4);
+    expect(h.picks.find((p) => p.gameId === 'thu')).toMatchObject({ autoPicked: true, result: 'win' });
   });
   it('favorite and underdog take opposite sides', () => {
     const rows = weeklyStandings({ memberIds: ['f', 'd'], games, lines, picks: [], rules: rules(), autoPicks: { f: 'favorite', d: 'underdog' } });
@@ -64,6 +80,20 @@ describe('autopick', () => {
     const d = rows.find((r) => r.userId === 'd')!;
     for (const p of f.picks.filter((x) => x.autoPicked)) {
       expect(d.picks.find((x) => x.gameId === p.gameId)!.side).not.toBe(p.side);
+    }
+  });
+  it('random: a fixed coin flip per player and game, the same every time', () => {
+    const run = () => weeklyStandings({ memberIds: ['r1', 'r2', 'r3'], games, lines, picks: [], rules: rules(), autoPicks: { r1: 'random', r2: 'random', r3: 'random' } });
+    const sides = (rows: ReturnType<typeof run>) => rows.map((r) => r.picks.map((p) => p.side).join()).sort();
+    expect(sides(run())).toEqual(sides(run()));
+    expect(run().every((r) => r.picks.every((p) => p.autoPicked && (p.side === 'home' || p.side === 'away')))).toBe(true);
+  });
+  it('random is flipped separately for each player', () => {
+    const ids = Array.from({ length: 20 }, (_, i) => `player-${i}`);
+    const rows = weeklyStandings({ memberIds: ids, games, lines, picks: [], rules: rules(), autoPicks: Object.fromEntries(ids.map((id) => [id, 'random' as const])) });
+    for (const g of games) {
+      const sides = new Set(rows.map((r) => r.picks.find((p) => p.gameId === g.id)!.side));
+      expect(sides.size).toBe(2); // some players got home, others away
     }
   });
   it('autopick off: every missed game is a loss', () => {

@@ -1,17 +1,21 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Share, Switch, Text, TextInput, View } from 'react-native';
+import { Modal, Pressable, Share, Switch, Text, TextInput, View } from 'react-native';
 
 import { api, useLoad } from '@/lib/api';
 import { parseEmails } from '@/lib/emails';
+import { columnLabels, guessColumns, pickSheet, sheetToInviteText, type ImportColumns, type ImportedSheet } from '@/lib/importFile';
 import type { Invite, League, LeagueSettings } from '@/lib/model';
 import { useLeagues } from '@/lib/useLeague';
-import { Body, Button, Card, Chip, Eyebrow, H1, Icon, Pills, Screen, Segmented } from '@/ui/kit';
+import { DuesField, formatDues } from '@/ui/DuesField';
+import { Body, Button, Card, Chip, Eyebrow, H1, Icon, Pills, Screen, Segmented, Tap } from '@/ui/kit';
+import { InviteFriends } from '@/ui/InviteFriends';
 import { RulesForm, Stepper, Toggle } from '@/ui/RulesForm';
+import { Select } from '@/ui/Select';
 import { C, F, R, S, themed } from '@/ui/theme';
 
 type Tab = 'invites' | 'dues' | 'rules';
-type RuleTab = 'schedule' | 'entries' | 'scoring' | 'picksheet' | 'tiebreakers' | 'privacy' | 'danger';
+type RuleTab = 'schedule' | 'entries' | 'scoring' | 'picksheet' | 'tiebreakers' | 'dues' | 'privacy';
 
 const INVITE_BASE = 'https://pickpool.expo.app';
 
@@ -22,9 +26,12 @@ export default function Commissioner() {
   if (current.myRole !== 'commissioner' && current.myRole !== 'co_commissioner') return <Screen><Body>Only the commissioner can open this page.</Body></Screen>;
   return (
     <Screen>
-      <View style={{ gap: 2 }}>
-        <Eyebrow color={C.push}>COMMISSIONER CENTRE</Eyebrow>
-        <H1>{current.name}</H1>
+      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: S.md }}>
+        <View style={{ gap: 2, flex: 1 }}>
+          <Eyebrow color={C.push}>COMMISSIONER CENTRE</Eyebrow>
+          <H1>{current.name}</H1>
+        </View>
+        {current.myRole === 'commissioner' && <LeagueMenu league={current} onDeleted={reload} />}
       </View>
       <Segmented
         value={tab}
@@ -38,6 +45,7 @@ export default function Commissioner() {
       {tab === 'invites' && (
         <>
           <Requests leagueId={current.id} />
+          <InviteFriends leagueId={current.id} />
           <Invites leagueId={current.id} name={current.name} code={current.inviteCode} />
         </>
       )}
@@ -63,6 +71,25 @@ function Invites({ leagueId, name, code }: { leagueId: string; name: string; cod
   const [note, setNote] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [sheet, setSheet] = useState<{ file: ImportedSheet; cols: ImportColumns } | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
+  const applySheet = (file: ImportedSheet, cols: ImportColumns) => {
+    setSheet({ file, cols });
+    setText(sheetToInviteText(file.rows, cols));
+  };
+  async function upload() {
+    setFileError(null);
+    try {
+      const file = await pickSheet();
+      if (!file) return;
+      if (!file.rows.length) throw new Error('That file looks empty.');
+      const cols = guessColumns(file.rows);
+      if (cols.email == null) throw new Error('No email addresses found in that file.');
+      applySheet(file, cols);
+    } catch (e) {
+      setFileError((e as Error).message);
+    }
+  }
   const parsed = parseEmails(text, (invites.data ?? []).filter((i) => i.status === 'joined').map((i) => i.email));
   const ready = parsed.filter((p) => p.status === 'ready');
   const link = `${INVITE_BASE}/join-league?code=${code}`;
@@ -87,8 +114,31 @@ function Invites({ leagueId, name, code }: { leagueId: string; name: string; cod
   return (
     <>
       <Card>
-        <Text style={styles.h2}>Mass import emails</Text>
-        <Body style={{ fontSize: 13 }}>Paste a list: commas, spaces or one per line. “Mike Hall &lt;mike@example.com&gt;” keeps the first name for the greeting.</Body>
+        <Text style={styles.h2}>Invite by email</Text>
+        <Body style={{ fontSize: 13 }}>Upload a spreadsheet, or paste a list: commas, spaces or one per line. “Mike Hall &lt;mike@example.com&gt;” keeps the first name for the greeting.</Body>
+        <Button label="Upload CSV or Excel file" kind="secondary" icon="upload" onPress={upload} />
+        {fileError && <Text style={{ color: C.loss, fontFamily: F.semi }}>{fileError}</Text>}
+        {sheet && (
+          <View style={{ gap: S.sm }}>
+            <Text style={{ fontFamily: F.semi, color: C.text }}>
+              {sheet.file.fileName} · {sheet.file.rows.length - (sheet.cols.header ? 1 : 0)} rows
+            </Text>
+            {(() => {
+              const labels = columnLabels(sheet.file.rows, sheet.cols.header);
+              const opts = labels.map((l, i) => ({ value: String(i), label: l }));
+              const none = [{ value: '-', label: 'None' }, ...opts];
+              const pick = (k: keyof Pick<ImportColumns, 'email' | 'name' | 'last'>) => (v: string) =>
+                applySheet(sheet.file, { ...sheet.cols, [k]: v === '-' ? null : Number(v) });
+              return (
+                <>
+                  <Select label="Email column" value={String(sheet.cols.email)} options={opts} onChange={pick('email')} />
+                  <Select label="First name column" value={sheet.cols.name == null ? '-' : String(sheet.cols.name)} options={none} onChange={pick('name')} />
+                  <Select label="Last name column" value={sheet.cols.last == null ? '-' : String(sheet.cols.last)} options={none} onChange={pick('last')} />
+                </>
+              );
+            })()}
+          </View>
+        )}
         <TextInput
           accessibilityLabel="Emails to invite"
           multiline
@@ -165,7 +215,12 @@ function Dues({ leagueId, amountCents }: { leagueId: string; amountCents: number
       <Card>
         <Eyebrow>ENTRY DUES · COLLECTED BY YOU, OFFLINE</Eyebrow>
         <Text style={styles.h2}>
-          {paid} of {rows.length} paid{amountCents != null ? ` · $${(amountCents / 100).toFixed(0)} each` : ''}
+          {paid} of {rows.length} paid{amountCents != null ? ` · ${formatDues(amountCents)} each` : ''}
+        </Text>
+        <Text style={styles.help}>
+          {amountCents != null
+            ? `${formatDues(paid * amountCents)} of ${formatDues(rows.length * amountCents)} collected. Change the amount in Rules → Dues.`
+            : 'No dues amount set. Add one in Rules → Dues, or just tick who has paid.'}
         </Text>
         <View style={styles.bar}>
           <View style={[styles.barFill, { width: `${(100 * paid) / Math.max(1, rows.length)}%` }]} />
@@ -200,11 +255,11 @@ function Rules({ league, onSaved }: { league: League; onSaved: () => void }) {
     endWeek: league.endWeek,
     entriesLocked: league.entriesLocked,
     entriesCloseWeek: league.entriesCloseWeek,
+    duesAmountCents: league.duesAmountCents,
   };
   const [draft, setDraft] = useState(initial);
   const [state, setState] = useState<'idle' | 'saving' | 'saved'>('idle');
   const [error, setError] = useState<string | null>(null);
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const [section, setSection] = useState<RuleTab>('schedule');
   const set = (p: Partial<LeagueSettings>) => {
     setDraft((d) => ({ ...d, ...p }));
@@ -235,8 +290,8 @@ function Rules({ league, onSaved }: { league: League; onSaved: () => void }) {
     { value: 'scoring', label: 'Scoring' },
     { value: 'picksheet', label: 'Picksheet' },
     { value: 'tiebreakers', label: 'Tiebreakers' },
+    { value: 'dues', label: 'Dues' },
     { value: 'privacy', label: 'Privacy' },
-    { value: 'danger', label: 'Danger zone' },
   ];
 
   return (
@@ -296,41 +351,79 @@ function Rules({ league, onSaved }: { league: League; onSaved: () => void }) {
           <View style={[styles.rowBetween, { alignItems: 'flex-start' }]}>
             <Icon name="eye" size={16} color={C.sub} />
             <Text style={[styles.help, { flex: 1 }]}>
-              Picks are always hidden until each game locks, so no one can copy. The database enforces this, not just the app.
+              Your picks are yours until they go public. Thursday and Saturday picks show to the league at kickoff. Every Sunday and Monday pick shows at 1:00 PM ET Sunday (or at kickoff for an earlier game, like London), and locks then too, so no one can copy. The database enforces this, not just the app.
             </Text>
           </View>
           <Body style={{ fontSize: 12 }}>Lines: DraftKings Sportsbook, locked Tuesday 12:00 PM ET. Rule changes apply from the next game that locks.</Body>
         </Section>
       )}
 
-      {section === 'danger' && (
-        <Section title="Danger zone" help="Can't be undone.">
-          {!confirmDelete ? (
-            <Button label="Delete league" kind="danger" icon="trash" onPress={() => setConfirmDelete(true)} />
-          ) : (
-            <View style={{ gap: S.sm }}>
-              <Text style={[styles.label, { color: C.loss }]}>Delete {league.name} for everyone? Picks, standings and invites are removed. This can&apos;t be undone.</Text>
-              <Button
-                label="Yes, delete the league"
-                kind="danger"
-                onPress={async () => {
-                  try {
-                    await api.deleteLeague(league.id);
-                    onSaved();
-                    router.replace('/');
-                  } catch (e) {
-                    setError((e as Error).message);
-                  }
-                }}
-              />
-              <Button label="Cancel" kind="ghost" onPress={() => setConfirmDelete(false)} />
-            </View>
-          )}
+      {section === 'dues' && (
+        <Section title="Dues" help="What each player owes you for the season.">
+          <DuesField value={draft.duesAmountCents} onChange={(duesAmountCents) => set({ duesAmountCents })} />
         </Section>
       )}
 
       {error && <Text style={{ color: C.loss, fontFamily: F.semi }}>{error}</Text>}
-      {section !== 'danger' && section !== 'privacy' && saveBtn}
+      {section !== 'privacy' && saveBtn}
+    </>
+  );
+}
+
+/** ••• menu at the top right: league actions that don't belong in the rules (delete). */
+function LeagueMenu({ league, onDeleted }: { league: League; onDeleted: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const close = () => {
+    setOpen(false);
+    setConfirm(false);
+    setError(null);
+  };
+  return (
+    <>
+      <Tap accessibilityLabel="League actions" onPress={() => setOpen(true)} style={styles.moreBtn}>
+        <Icon name="more" size={20} color={C.text} />
+      </Tap>
+      <Modal transparent animationType="fade" visible={open} onRequestClose={close}>
+        <Pressable style={styles.scrim} onPress={close}>
+          <Pressable style={styles.menu} onPress={() => undefined}>
+            {!confirm ? (
+              <>
+                <Tap accessibilityLabel="Delete league" onPress={() => setConfirm(true)} style={styles.menuItem}>
+                  <Icon name="trash" size={16} color={C.loss} />
+                  <Text style={[styles.label, { color: C.loss }]}>Delete league</Text>
+                </Tap>
+                <Tap accessibilityLabel="Cancel" onPress={close} style={styles.menuItem}>
+                  <Text style={styles.label}>Cancel</Text>
+                </Tap>
+              </>
+            ) : (
+              <View style={{ gap: S.sm }}>
+                <Text style={[styles.label, { color: C.loss }]}>
+                  Delete {league.name} for everyone? Picks, standings and invites are removed. This can&apos;t be undone.
+                </Text>
+                <Button
+                  label="Yes, delete the league"
+                  kind="danger"
+                  onPress={async () => {
+                    try {
+                      await api.deleteLeague(league.id);
+                      close();
+                      onDeleted();
+                      router.replace('/');
+                    } catch (e) {
+                      setError((e as Error).message);
+                    }
+                  }}
+                />
+                <Button label="Keep the league" kind="ghost" onPress={close} />
+                {error && <Text style={{ color: C.loss }}>{error}</Text>}
+              </View>
+            )}
+          </Pressable>
+        </Pressable>
+      </Modal>
     </>
   );
 }
@@ -371,6 +464,10 @@ function Requests({ leagueId }: { leagueId: string }) {
 
 const styles = themed(() => ({
   h2: { fontSize: 16, fontFamily: F.bold, color: C.text },
+  moreBtn: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: C.card, borderWidth: 1, borderColor: C.line },
+  scrim: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', justifyContent: 'center', padding: S.lg },
+  menu: { backgroundColor: C.card, borderRadius: R.lg, padding: S.md, gap: S.xs, maxWidth: 420, width: '100%', alignSelf: 'center' },
+  menuItem: { flexDirection: 'row', alignItems: 'center', gap: S.sm, paddingVertical: 12, paddingHorizontal: S.sm },
   label: { fontSize: 14, fontFamily: F.semi, color: C.text },
   sectionTitle: { fontSize: 20, fontFamily: F.bold, color: C.text },
   help: { fontSize: 12, color: C.sub, lineHeight: 17 },

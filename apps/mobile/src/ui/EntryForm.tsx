@@ -9,6 +9,7 @@ export const AUTOPICK_OPTIONS: SelectOption<AutoPick>[] = [
   { value: 'underdog', label: 'Pick the underdog', help: 'The team getting points' },
   { value: 'home', label: 'Pick the home team' },
   { value: 'away', label: 'Pick the away team' },
+  { value: 'random', label: 'Random', help: 'A coin flip for each game you miss' },
 ];
 
 export const autoPickLabel = (a: AutoPick | null | undefined) => AUTOPICK_OPTIONS.find((o) => o.value === a)?.label ?? 'Not set';
@@ -40,7 +41,7 @@ export function EntryForm({ value, onChange }: { value: Entry; onChange: (e: Ent
         <Text style={styles.label}>Autopick</Text>
         <Select label="Autopick" value={value.autoPick} options={AUTOPICK_OPTIONS} onChange={(autoPick) => onChange({ ...value, autoPick })} placeholder="Choose your autopick" />
         <Text style={styles.help}>
-          If you forget to submit a week, your Sunday and Monday games are picked this way. A missed Thursday game counts as a loss.
+          If you forget to submit a week, any game you missed, Thursday included, is picked this way.
         </Text>
       </View>
     </View>

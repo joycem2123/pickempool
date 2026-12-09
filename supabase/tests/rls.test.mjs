@@ -188,4 +188,33 @@ await as(B, `select set_entry($1, 'Bee', 'underdog')`, [league.id]);
 assert.deepEqual((await db.query(`select display_name, autopick from league_members where league_id = $1 and user_id = '${B}'`, [league.id])).rows[0], { display_name: 'Bee', autopick: 'underdog' });
 ok('members set their own unique league name and autopick');
 
+// Sunday reveal: Thursday shows at kickoff; Sunday and Monday games all show at 1:00 PM ET Sunday
+await db.exec(`
+  insert into weeks values (2030, 1, '2030-09-06 00:20Z', '2030-09-03 16:00Z', '2030-09-03 16:00Z');
+  insert into games (id, season, week, home_team, away_team, kickoff) values
+    ('r-thu', 2030, 1, 'KC', 'BAL', '2030-09-06 00:20Z'),
+    ('r-sun', 2030, 1, 'DAL', 'NYG', '2030-09-08 20:25Z'),
+    ('r-mon', 2030, 1, 'LV', 'DEN', '2030-09-10 00:15Z');`);
+const at = async (g) => (await db.query(`select to_char(pick_reveal_at($1) at time zone 'UTC', 'YYYY-MM-DD HH24:MI') as t`, [g])).rows[0].t;
+assert.equal(await at('r-thu'), '2030-09-06 00:20');
+assert.equal(await at('r-sun'), '2030-09-08 17:00');
+assert.equal(await at('r-mon'), '2030-09-08 17:00');
+ok('Sunday and Monday picks go public at 1:00 PM ET Sunday; Thursday at kickoff');
+
+// In-app invites: the commissioner invites an app user, who sees it and joins with one tap
+const D = '00000000-0000-0000-0000-00000000000d';
+const E = '00000000-0000-0000-0000-000000000011';
+await db.exec(`insert into auth.users (id, email) values ('${E}', 'erin2@example.com')`);
+await as(B, `update league_members set role = 'member' where league_id = $1 and user_id = '${B}'`, [league.id]).catch(() => {});
+await fails(as(D, `select invite_users($1, array['${E}']::uuid[])`, [league.id]), 'member invites app user');
+assert.equal((await as(A, `select invite_users($1, array['${E}', '${B}']::uuid[]) as n`, [league.id])).rows[0].n, 1);
+assert.equal((await as(E, 'select * from my_user_invites()')).rows[0].league_name, 'Office Pool');
+assert.equal((await as(D, 'select * from user_invites')).rows.length, 0);
+await fails(as(D, 'select accept_user_invite($1)', [league.id]), 'accept someone else\'s invite');
+await as(A, `update leagues set entries_locked = false where id = $1`, [league.id]);
+await as(E, 'select accept_user_invite($1)', [league.id]);
+assert.equal((await db.query(`select count(*)::int n from league_members where league_id = $1 and user_id = '${E}'`, [league.id])).rows[0].n, 1);
+assert.equal((await as(E, 'select * from my_user_invites()')).rows.length, 0);
+ok('commissioners invite app users; only the invitee can accept');
+
 console.log(`\nAll ${n} RLS checks passed`);

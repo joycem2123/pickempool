@@ -10,7 +10,7 @@ export function rulesSummary(r: LeagueRules) {
       : r.pickLock === 'sunday'
         ? 'Thursday games lock at kickoff; the rest at the first Sunday game'
         : 'All picks lock at the first game of the week',
-    'Forget a week? Sunday and Monday games are picked with your own autopick choice; a missed Thursday game is a loss',
+    'Forget a week? Any game you miss, Thursday included, is picked with your own autopick choice',
     r.tiebreaker === 'closest' ? 'Tiebreaker: closest total in the last game of the week' : 'Tiebreaker: closest total in the last game, without going over',
     ...(Object.keys(r.weekWeights).length
       ? [`Weighted weeks: ${Object.entries(r.weekWeights).filter(([, x]) => x !== 1).map(([w, x]) => `week ${w} ${x}x`).join(', ') || 'none yet'}`]

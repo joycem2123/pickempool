@@ -1,6 +1,6 @@
 import { coverFor, gradePick } from './grade.ts';
-import type { AutoPick, Cover, Game, GradedPick, LeagueRules, LockedLine, Pick, SeasonTiebreaker, WeeklyTiebreaker } from './types.ts';
 import { isEarlyGame } from './week.ts';
+import type { AutoPick, Cover, Game, GradedPick, LeagueRules, LockedLine, Pick, SeasonTiebreaker, WeeklyTiebreaker } from './types.ts';
 
 export interface WeekInput {
   memberIds: string[];
@@ -94,6 +94,7 @@ export function weeklyStandings(input: WeekInput): StandingRow[] {
       : null;
 
   // Work these out once per week, not once per member.
+  // Thursday/Saturday autopicks still count as picks but not toward the autopick count.
   const early = new Set(games.filter((g) => isEarlyGame(g, games)).map((g) => g.id));
   const pickBy = new Map(picks.map((p) => [`${p.userId}|${p.gameId}`, p]));
 
@@ -101,7 +102,7 @@ export function weeklyStandings(input: WeekInput): StandingRow[] {
     const choice = autoPicks[userId];
     const memberRules = choice ? { ...rules, missedPick: choice } : rules;
     const graded = games.map((g) =>
-      gradePick(g, lineById.get(g.id), pickBy.get(`${userId}|${g.id}`), memberRules, covers.get(g.id) ?? null, !early.has(g.id)),
+      gradePick(g, lineById.get(g.id), pickBy.get(`${userId}|${g.id}`), memberRules, covers.get(g.id) ?? null, true, userId),
     );
     const count = (r: GradedPick['result']) => graded.filter((p) => p.result === r).length;
     const tbPick = tbGame ? graded.find((p) => p.gameId === tbGame.id) : undefined;
@@ -112,8 +113,9 @@ export function weeklyStandings(input: WeekInput): StandingRow[] {
       pushes: count('push'),
       pending: count('pending'),
       points: graded.reduce((t, p) => t + p.points, 0),
-      // Counted once the game is under way; before that the member can still submit.
-      autoPicks: graded.filter((p, i) => p.autoPicked && games[i]!.status !== 'scheduled').length,
+      // Counted once the game is under way (before that the member can still submit), and
+      // only for Sunday-onward games.
+      autoPicks: graded.filter((p, i) => p.autoPicked && !early.has(p.gameId) && games[i]!.status !== 'scheduled').length,
       tiebreakDistance: tiebreakDistance(tiebreak?.guesses[userId], actualTotal, rules.tiebreaker),
       tiebreakPickWon: tbPick && tbPick.result !== 'pending' ? tbPick.result === 'win' : null,
       picks: graded,

@@ -305,6 +305,7 @@ export function Chip({ label, tone = 'neutral', style }: { label: string; tone?:
 type SymbolName = Parameters<typeof SymbolView>[0]['name'];
 const ICONS = {
   news: { ios: 'newspaper.fill', android: 'newspaper', web: 'newspaper' },
+  more: { ios: 'ellipsis', android: 'more_horiz', web: 'more_horiz' },
   flame: { ios: 'flame.fill', android: 'local_fire_department', web: 'local_fire_department' },
   snow: { ios: 'snowflake', android: 'ac_unit', web: 'ac_unit' },
   info: { ios: 'info.circle', android: 'info', web: 'info' },
@@ -334,6 +335,7 @@ const ICONS = {
   phone: { ios: 'iphone', android: 'smartphone', web: 'smartphone' },
   eye: { ios: 'eye.fill', android: 'visibility', web: 'visibility' },
   search: { ios: 'magnifyingglass', android: 'search', web: 'search' },
+  upload: { ios: 'square.and.arrow.up.on.square', android: 'upload_file', web: 'upload_file' },
   person: { ios: 'person.fill', android: 'person', web: 'person' },
   personAdd: { ios: 'person.badge.plus', android: 'person_add', web: 'person_add' },
   trash: { ios: 'trash', android: 'delete', web: 'delete' },

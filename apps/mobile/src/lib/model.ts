@@ -25,6 +25,14 @@ export interface Person {
   following: boolean;
 }
 
+/** An invite to a league sent to you in the app. */
+export interface UserInvite {
+  leagueId: string;
+  leagueName: string;
+  invitedBy: string;
+  memberCount: number;
+}
+
 /** A league on someone's profile, and your relationship to it. */
 export interface PersonLeague {
   id: string;
@@ -90,6 +98,7 @@ export interface LeagueSettings {
   endWeek: number;
   entriesLocked: boolean;
   entriesCloseWeek: number | null;
+  duesAmountCents: number | null;
 }
 
 export interface WeekSummary {
@@ -137,6 +146,7 @@ export interface Invite {
 export interface NewLeague {
   name: string;
   rules: LeagueRules;
+  duesAmountCents: number | null;
 }
 
 export interface Api {
@@ -177,6 +187,12 @@ export interface Api {
   invites(leagueId: string): Promise<Invite[]>;
   addInvites(leagueId: string, rows: { email: string; firstName?: string }[]): Promise<number>;
   sendInvites(leagueId: string, note?: string): Promise<number>;
+  /** Invite people already on PickPool (no email needed). Returns how many were new. */
+  inviteUsers(leagueId: string, userIds: string[]): Promise<number>;
+  /** People invited in the app who haven't joined yet (commissioners). */
+  pendingUserInvites(leagueId: string): Promise<Person[]>;
+  myUserInvites(): Promise<UserInvite[]>;
+  answerUserInvite(leagueId: string, accept: boolean): Promise<void>;
   /** The story for a finished week, or the season so far (through the last finished week). */
   story(leagueId: string, kind: 'week' | 'season', week?: number): Promise<LeagueStory | null>;
 }

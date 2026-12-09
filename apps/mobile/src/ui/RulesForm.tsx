@@ -128,8 +128,8 @@ function Picksheet({ rules, set }: Part) {
 
       <Field label="Autopick">
         <Text style={styles.help}>
-          Each player chooses their own autopick (favorite, underdog, home or away) when they join. It fills their Sunday and Monday games on a
-          week they forget. A missed Thursday game is always a loss.
+          Each player chooses their own autopick (favorite, underdog, home, away or random) when they join. It fills any game they miss, Thursday
+          included.
         </Text>
       </Field>
     </>

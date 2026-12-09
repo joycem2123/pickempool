@@ -357,6 +357,8 @@ export interface UserStats {
   weekly: { week: number; points: number; leagueAvg: number; best: number; rank: number; won: boolean }[];
   weeksWon: number;
   perfectWeeks: number;
+  /** Longest run of finished weeks in the top 3 */
+  top3Run: number;
   /** Season rank after each week (1 = first) */
   rankHistory: number[];
   rank: number | null;
@@ -391,6 +393,7 @@ export function userStats(userId: string, weeks: LeagueWeek[], rules: LeagueRule
     weekly: [],
     weeksWon: 0,
     perfectWeeks: 0,
+    top3Run: 0,
     rankHistory: [],
     rank: null,
     rankLabel: null,
@@ -405,6 +408,7 @@ export function userStats(userId: string, weeks: LeagueWeek[], rules: LeagueRule
   let missed = 0;
   const ordered = [...weeks].sort((a, b) => a.week - b.week);
 
+  let run = 0;
   for (const wk of ordered) {
     const rows = weeklyStandings({ memberIds: wk.memberIds, games: wk.games, lines: wk.lines, picks: wk.picks, rules, tiebreak: wk.tiebreak, autoPicks: wk.autoPicks });
     const mine = rows.find((r) => r.userId === userId);
@@ -423,6 +427,10 @@ export function userStats(userId: string, weeks: LeagueWeek[], rules: LeagueRule
     s.weekly.push({ week: wk.week, points: mine.points, leagueAvg: avg, best, rank: mine.rank, won });
     if (won) s.weeksWon++;
     if (allFinal && mine.losses === 0 && mine.wins > 0) s.perfectWeeks++;
+    if (allFinal) {
+      run = mine.rank <= 3 ? run + 1 : 0;
+      s.top3Run = Math.max(s.top3Run, run);
+    }
 
     // Season rank after this week
     const season = rankRows(
@@ -489,7 +497,7 @@ export function userStats(userId: string, weeks: LeagueWeek[], rules: LeagueRule
   // Badges
   if (s.perfectWeeks) s.badges.push({ id: 'perfect-week', label: 'Perfect week', detail: `${s.perfectWeeks} week${s.perfectWeeks > 1 ? 's' : ''} without a loss` });
   if (s.weeksWon) s.badges.push({ id: 'week-winner', label: 'Week winner', detail: `Won ${s.weeksWon} week${s.weeksWon > 1 ? 's' : ''}` });
-  if (s.streak?.mark === 'W' && s.streak.n >= 5) s.badges.push({ id: 'hot-streak', label: 'On fire', detail: `${s.streak.n} straight wins` });
+  if (s.top3Run >= 2) s.badges.push({ id: 'hot-streak', label: 'On fire', detail: `Top 3 for ${s.top3Run} weeks in a row` });
   if (s.underdog.w + s.underdog.l >= 10 && ratio(s.underdog) >= 0.58)
     s.badges.push({ id: 'underdog-hunter', label: 'Underdog hunter', detail: `${rec(s.underdog)} with dogs` });
   if (s.contrarian.w + s.contrarian.l >= 10 && ratio(s.contrarian) >= 0.55)

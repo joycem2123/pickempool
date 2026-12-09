@@ -1,9 +1,10 @@
 import {
   formatSpread,
-  isPickLocked,
+  isPickPublic,
   leagueSpread,
   seasonStandings,
   spreadFor,
+  sundayReveal,
   teamCode,
   weeklyStandings,
   whatIf,
@@ -116,7 +117,7 @@ export default function Standings() {
             storyLoading={seasonStory.loading}
           />)}
       {tab === 'picks' && week.data && <AllPicks data={week.data} rules={current.rules} myId={me.data?.id} season={seasonRows.rows} />}
-      {tab === 'whatif' && week.data && <WhatIf data={week.data} rules={current.rules} myId={me.data?.id} />}
+      {tab === 'whatif' && week.data && <WhatIf data={week.data} rules={current.rules} myId={me.data?.id} seasonWeeks={counted} />}
     </Screen>
   );
 }
@@ -304,16 +305,34 @@ function Season({
   );
 }
 
-function WhatIf({ data, rules, myId }: { data: WeekData; rules: LeagueRules; myId?: string }) {
+function WhatIf({ data, rules, myId, seasonWeeks }: { data: WeekData; rules: LeagueRules; myId?: string; seasonWeeks: WeekData[] }) {
   const [scenario, setScenario] = useState<Record<string, Side>>({});
+  const [view, setView] = useState<'weekly' | 'season'>('weekly');
   const open = data.games.filter((g) => g.status !== 'final');
   const input = { memberIds: data.members.map((m) => m.id), games: data.games, lines: data.lines, picks: data.picks, rules, autoPicks: autoPicksOf(data) };
   const result = useMemo(() => whatIf(input, scenario), [data, scenario]); // eslint-disable-line react-hooks/exhaustive-deps
   const nowRows = useMemo(() => weeklyStandings(input), [data]); // eslint-disable-line react-hooks/exhaustive-deps
   const me = result.standings.find((r) => r.userId === myId);
   const mine = myId ? (result.firstPlaceOutcomes[myId] ?? 0) : 0;
+  // Season standings with this week's what-if results in place of its live ones.
+  const seasonView = useMemo(() => {
+    const others = seasonWeeks.filter((w) => w.week !== data.week).map((w) => ({ week: w.week, rows: weekRows(w, rules) }));
+    const withNow = [...others, { week: data.week, rows: nowRows }].sort((a, b) => a.week - b.week);
+    const withIf = [...others, { week: data.week, rows: result.standings }].sort((a, b) => a.week - b.week);
+    return { now: seasonStandings(withNow, rules), next: seasonStandings(withIf, rules) };
+  }, [seasonWeeks, data.week, rules, nowRows, result.standings]);
+  const reveal = sundayReveal(data.games);
 
-  if (!open.length) return <Body>Every game this week is final. What-if opens again when next week’s games start.</Body>;
+  if (reveal != null && now().getTime() < reveal) {
+    return (
+      <Empty
+        icon="lock"
+        title="What-if opens Sunday at 1:00 PM ET"
+        body="That's when everyone's Sunday and Monday picks go public, so you can play out the rest of the week."
+      />
+    );
+  }
+  if (!open.length) return <Body>Every game this week is final. What-if opens again when next week’s picks go public.</Body>;
 
   return (
     <>
@@ -367,12 +386,35 @@ function WhatIf({ data, rules, myId }: { data: WeekData; rules: LeagueRules; myI
         );
       })}
 
+      <Segmented
+        value={view}
+        onChange={setView}
+        options={[
+          { value: 'weekly', label: `Week ${data.week}` },
+          { value: 'season', label: 'Season' },
+        ]}
+      />
       <Row>
         <Label>Player</Label>
         <Spacer />
         <Label>Now → If</Label>
       </Row>
-      {result.standings.map((r) => {
+      {view === 'season' &&
+        seasonView.next.map((r) => {
+          const before = seasonView.now.find((x) => x.userId === r.userId);
+          return (
+            <PlayerRow
+              key={r.userId}
+              rank={r.rankLabel}
+              name={nameOf(data, r.userId)}
+              me={r.userId === myId}
+              primary={String(r.points)}
+              secondary={before && before.rank !== r.rank ? `${before.rankLabel} now` : 'No change'}
+              right={<Text style={styles.back}>{before?.points ?? 0} →</Text>}
+            />
+          );
+        })}
+      {view === 'weekly' && result.standings.map((r) => {
         const nowPts = nowRows.find((x) => x.userId === r.userId)?.points ?? 0;
         return (
           <PlayerRow
@@ -400,7 +442,7 @@ function AllPicks({ data, rules, myId, season }: { data: WeekData; rules: League
   const [order, setOrder] = useState<'weekly' | 'season'>('weekly');
   const rows = useMemo(() => weekRows(data, rules), [data, rules]);
   const clock = now();
-  const locked = new Map(data.games.map((g) => [g.id, isPickLocked(g, data.games, rules, clock)]));
+  const locked = new Map(data.games.map((g) => [g.id, isPickPublic(g, data.games, clock)]));
   const seasonRank = new Map(season.map((r) => [r.userId, r]));
   const sorted =
     order === 'weekly'

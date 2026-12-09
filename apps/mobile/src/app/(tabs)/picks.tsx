@@ -3,7 +3,6 @@ import {
   formatSpread,
   gameInsight,
   gradePick,
-  isEarlyGame,
   isPickLocked,
   leagueSpread,
   pickLockTime,
@@ -175,7 +174,7 @@ export default function Picks() {
   const tally = { win: 0, loss: 0, pending: 0 };
   for (const g of games) {
     const side = saved[g.id];
-    const r = gradePick(g, w.lines.find((l) => l.gameId === g.id), side ? { userId: myId ?? '', gameId: g.id, side } : undefined, rules, undefined, !isEarlyGame(g, games));
+    const r = gradePick(g, w.lines.find((l) => l.gameId === g.id), side ? { userId: myId ?? '', gameId: g.id, side } : undefined, rules, undefined, true, myId ?? '');
     if (r.result === 'win') tally.win++;
     else if (r.result === 'loss') tally.loss++;
     else if (side && r.result === 'pending') tally.pending++;
@@ -268,7 +267,6 @@ export default function Picks() {
               changed={!!draft[g.id] && draft[g.id] !== saved[g.id]}
               myId={myId}
               locked={!isOpen(g) || follower}
-              early={isEarlyGame(g, games)}
               slates={slates}
               leaguePicks={w.picks.filter((p) => p.userId !== myId)}
               memberCount={w.members.length}
@@ -422,7 +420,6 @@ function GameCard({
   changed,
   myId,
   locked,
-  early,
   slates,
   leaguePicks,
   memberCount,
@@ -435,7 +432,6 @@ function GameCard({
   changed: boolean;
   myId?: string;
   locked: boolean;
-  early: boolean;
   slates: Slate[];
   leaguePicks: { userId: string; gameId: string; side: Side }[];
   memberCount: number;
@@ -446,7 +442,7 @@ function GameCard({
   const spread = line ? leagueSpread(line, rules) : null;
   const noLine = ats && !line;
   const insight = useMemo(() => gameInsight(g, line, slates, rules, leaguePicks), [g, line, slates, rules, leaguePicks]);
-  const graded = gradePick(g, line, side ? { userId: myId ?? '', gameId: g.id, side } : undefined, rules, undefined, !early);
+  const graded = gradePick(g, line, side ? { userId: myId ?? '', gameId: g.id, side } : undefined, rules, undefined, true, myId ?? '');
   const live = g.status === 'live' && side ? liveStatus(g, side, line, rules) : null;
   const top = insight.facts[0];
 
@@ -522,7 +518,7 @@ function GameCard({
               tone={live.state === 'ahead' ? 'win' : live.state === 'behind' ? 'loss' : 'push'}
             />
           ) : locked && !side ? (
-            <Chip label={early ? 'Missed · counts as a loss' : 'Missed · auto-picked'} tone="loss" />
+            <Chip label="Missed · auto-picked" tone="loss" />
           ) : null}
           {top && graded.result === 'pending' && !live && (
             <Row gap={6} style={{ flex: 1 }}>

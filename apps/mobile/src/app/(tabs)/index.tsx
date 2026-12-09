@@ -12,8 +12,9 @@ import type { League } from '@/lib/model';
 import { useLeagues } from '@/lib/useLeague';
 import { useSeason } from '@/lib/useSeason';
 import { useApp } from '@/store/app';
-import { FormDots, RankLine, WeeklyBars } from '@/ui/charts';
+import { RankLine, WeeklyBars } from '@/ui/charts';
 import { LeagueSelect } from '@/ui/LeagueSelect';
+import { MyInvites } from '@/ui/MyInvites';
 import {
   Avatar,
   Body,
@@ -76,6 +77,7 @@ export default function Home() {
         </Tap>
       </Row>
 
+      <MyInvites />
       {!current && <NoLeague />}
 
       {!favorite && (
@@ -205,12 +207,12 @@ type Stats = NonNullable<ReturnType<typeof useSeason>['stats']>;
 
 const BADGES: { id: Badge['id']; label: string; how: string; icon: IconName }[] = [
   { id: 'week-winner', label: 'Week winner', how: 'Win a week in your league', icon: 'trophy' },
-  { id: 'perfect-week', label: 'Perfect week', how: 'Go a whole week without a loss', icon: 'star' },
-  { id: 'hot-streak', label: 'On fire', how: 'Win 5 picks in a row', icon: 'flame' },
+  { id: 'hot-streak', label: 'On fire', how: 'Finish top 3 two weeks in a row', icon: 'flame' },
   { id: 'underdog-hunter', label: 'Underdog hunter', how: 'Hit 58%+ with underdogs', icon: 'target' },
   { id: 'contrarian', label: 'Contrarian', how: 'Win 55%+ going against the league', icon: 'swap' },
   { id: 'sharp', label: 'Sharp', how: 'Hit 57%+ over 40 picks', icon: 'bolt' },
   { id: 'iron-man', label: 'Iron man', how: 'Never miss a pick', icon: 'shield' },
+  { id: 'perfect-week', label: 'Perfect week', how: 'Go a whole week without a loss', icon: 'star' },
 ];
 
 function Season({ stats: s, memberCount, league, currentWeek }: { stats: Stats; memberCount: number; league: League; currentWeek?: number }) {
@@ -321,20 +323,6 @@ function Season({ stats: s, memberCount, league, currentWeek }: { stats: Stats; 
           <Spacer />
           <Text style={styles.legend}>Line: your rank</Text>
         </Row>
-      </Card>
-
-      <Card>
-        <Row>
-          <Label>Last {s.recent.length} picks</Label>
-          <Spacer />
-          {s.streak && (
-            <Chip
-              label={`${s.streak.mark === 'W' ? 'Won' : 'Lost'} ${s.streak.n} straight`}
-              tone={s.streak.mark === 'W' ? (s.streak.n >= 3 ? 'win' : 'neutral') : s.streak.n >= 3 ? 'loss' : 'neutral'}
-            />
-          )}
-        </Row>
-        <FormDots marks={s.recent} size={24} />
       </Card>
 
       {insights.length > 0 && (

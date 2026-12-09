@@ -1,3 +1,5 @@
+> **Status (Dec 9):** everything below is built and live, plus later requests: weekly-finish row on Home (last-10 picks removed), On fire = top 3 two weeks running, Perfect week badge moved to the end, Thursday misses follow the autopick (but don't count toward the autopick count), and a Random autopick.
+
 # Backlog
 
 Requests from the owner, not built yet (noted 2026-12-09). Work top to bottom unless told otherwise.

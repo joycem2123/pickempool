@@ -49,7 +49,7 @@ export function WeeklyBars({
   data,
   height = 120,
 }: {
-  data: { week: number; points: number; leagueAvg: number; won: boolean }[];
+  data: { week: number; points: number; leagueAvg: number; won: boolean; rank?: number }[];
   height?: number;
 }) {
   const max = Math.max(1, ...data.map((d) => Math.max(d.points, d.leagueAvg)));
@@ -79,12 +79,40 @@ export function WeeklyBars({
           );
         })}
       </Svg>
+      {data.some((d) => d.rank != null) && (
+        <View accessibilityLabel={`Weekly finish: ${data.map((d) => `week ${d.week} ${ordinal(d.rank ?? 0)}`).join(', ')}`} style={{ marginTop: 6, gap: 2 }}>
+          <View style={{ flexDirection: 'row' }}>
+            {data.map((d, i) => (
+              <View key={d.week} style={{ width: `${bw}%`, marginRight: i < n - 1 ? `${gap}%` : 0, alignItems: 'center', overflow: 'visible' }}>
+                <Text
+                  style={{
+                    fontFamily: F.semi,
+                    fontSize: n > 14 ? 8 : n > 10 ? 9.5 : 11,
+                    letterSpacing: n > 10 ? -0.3 : 0,
+                    color: d.won ? C.gold : d.rank && d.rank <= 3 ? C.text : C.dim,
+                    textAlign: 'center',
+                    minWidth: 26,
+                  }}>
+                  {d.rank ? ordinal(d.rank) : '–'}
+                </Text>
+              </View>
+            ))}
+          </View>
+          <Text style={{ fontFamily: F.medium, fontSize: 11, color: C.dim }}>Weekly finish (gold = week won)</Text>
+        </View>
+      )}
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 6 }}>
         <Text style={{ fontFamily: F.medium, fontSize: 11, color: C.dim }}>Wk {data[0]?.week}</Text>
         <Text style={{ fontFamily: F.medium, fontSize: 11, color: C.dim }}>Wk {data[n - 1]?.week}</Text>
       </View>
     </View>
   );
+}
+
+/** 1st, 2nd, 3rd, 4th, 11th, 21st… */
+export function ordinal(n: number): string {
+  const s = n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th');
+  return `${n}${s}`;
 }
 
 /** A small line of rank over time, 1 at the top. */

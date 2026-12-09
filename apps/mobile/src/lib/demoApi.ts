@@ -329,7 +329,7 @@ export const demoApi: Api = {
       rules: input.rules,
       memberCount: 1,
       feeStatus: 'unpaid',
-      duesAmountCents: null,
+      duesAmountCents: input.duesAmountCents,
       startWeek: 1,
       endWeek: 18,
       entriesLocked: false,
@@ -395,6 +395,16 @@ export const demoApi: Api = {
     );
     return rows.length;
   },
+  async inviteUsers(_leagueId, userIds) {
+    return userIds.length;
+  },
+  async pendingUserInvites() {
+    return [];
+  },
+  async myUserInvites() {
+    return [];
+  },
+  async answerUserInvite() {},
   async sendInvites() {
     let n = 0;
     invites.forEach((i) => {

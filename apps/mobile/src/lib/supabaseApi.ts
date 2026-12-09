@@ -268,7 +268,7 @@ export function makeSupabaseApi(url: string, anonKey: string): Api {
       const row = must(
         await sb
           .from('leagues')
-          .insert({ name: input.name, commissioner_id: me, season, ...rulesToRow({ ...DEFAULT_RULES, ...input.rules }) })
+          .insert({ name: input.name, commissioner_id: me, season, dues_amount_cents: input.duesAmountCents, ...rulesToRow({ ...DEFAULT_RULES, ...input.rules }) })
           .select('*')
           .single(),
       );
@@ -291,6 +291,7 @@ export function makeSupabaseApi(url: string, anonKey: string): Api {
             end_week: st.endWeek,
             entries_locked: st.entriesLocked,
             entries_close_week: st.entriesCloseWeek,
+            dues_amount_cents: st.duesAmountCents,
           })
           .eq('id', leagueId),
       );
@@ -421,6 +422,26 @@ export function makeSupabaseApi(url: string, anonKey: string): Api {
         throw new Error(body?.error ?? error.message);
       }
       return (data as { sent: number }).sent;
+    },
+    async inviteUsers(leagueId, userIds) {
+      return must(await sb.rpc('invite_users', { l: leagueId, users: userIds })) as number;
+    },
+    async pendingUserInvites(leagueId) {
+      const rows = must(
+        await sb.from('user_invites').select('user_id, profiles!user_invites_user_id_fkey(id, display_name, username)').eq('league_id', leagueId),
+      );
+      return rows.map((r: Row): Person => ({ id: r.user_id, name: r.profiles?.display_name ?? 'Player', username: r.profiles?.username ?? null, following: false }));
+    },
+    async myUserInvites() {
+      const rows = must(await sb.rpc('my_user_invites')) as Row[];
+      return rows.map((r) => ({ leagueId: r.league_id, leagueName: r.league_name, invitedBy: r.invited_by_name, memberCount: r.member_count }));
+    },
+    async answerUserInvite(leagueId, accept) {
+      if (accept) must(await sb.rpc('accept_user_invite', { l: leagueId }));
+      else {
+        const me = await uid();
+        must(await sb.from('user_invites').delete().eq('league_id', leagueId).eq('user_id', me));
+      }
     },
     async story(leagueId, kind, week) {
       const { data, error } = await sb.functions.invoke('league-story', { body: { leagueId, kind, week } });

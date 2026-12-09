@@ -157,6 +157,12 @@ describe('your stats', () => {
     expect(s.badges.map((b) => b.id)).toContain('perfect-week');
   });
 
+  it('is on fire after two straight top-3 weeks', () => {
+    expect(userStats('me', weeks, DEFAULT_RULES).top3Run).toBe(2);
+    expect(userStats('me', weeks, DEFAULT_RULES).badges.map((b) => b.id)).toContain('hot-streak');
+    expect(userStats('me', [weeks[0]!], DEFAULT_RULES).badges.map((b) => b.id)).not.toContain('hot-streak');
+  });
+
   it('counts contrarian picks against most of the league', () => {
     // Week 1 game 1: I took away while both others took home → a contrarian win
     const s = userStats('me', [weeks[0]!], DEFAULT_RULES);
