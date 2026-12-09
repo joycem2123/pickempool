@@ -16,7 +16,7 @@ import { api, useLoad } from '@/lib/api';
 import type { WeekData } from '@/lib/model';
 import { useLeagues } from '@/lib/useLeague';
 import { Ring, visibleTeamColor } from '@/ui/charts';
-import { Avatar, Body, Button, Card, Display, Icon, Label, Loading, Num, Row, Screen, Segmented, Spacer, Tap, TeamBadge } from '@/ui/kit';
+import { Avatar, Body, Button, Card, Display, Empty, Icon, Label, Loading, Num, Row, Screen, Segmented, Spacer, Tap, TeamBadge } from '@/ui/kit';
 import { C, F, R, S, alpha, themed } from '@/ui/theme';
 
 type Tab = 'weekly' | 'season' | 'whatif';
@@ -47,7 +47,7 @@ export default function Standings() {
           { value: 'whatif', label: 'What-if' },
         ]}
       />
-      {!week.data && <Loading />}
+      {!week.data && (week.loading ? <Loading /> : <Empty icon="trophy" title="No standings yet" body="Standings fill in once the first games of the week kick off." />)}
       {tab === 'weekly' && week.data && <Weekly data={week.data} rules={current.rules} myId={me.data?.id} />}
       {tab === 'season' && (season.loading || !week.data ? <Loading /> : <Season weeks={season.data ?? []} rules={current.rules} myId={me.data?.id} />)}
       {tab === 'whatif' && week.data && <WhatIf data={week.data} rules={current.rules} myId={me.data?.id} />}

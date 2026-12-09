@@ -27,7 +27,7 @@ import { useLeagues } from '@/lib/useLeague';
 import { useSeason } from '@/lib/useSeason';
 import { useApp } from '@/store/app';
 import { FormDots, Ring, SplitBar, visibleTeamColor } from '@/ui/charts';
-import { Body, Card, Chip, Display, Icon, Label, LiveDot, Loading, Num, Pills, Row, Screen, Spacer, Tap, TeamBadge, success, tick } from '@/ui/kit';
+import { Body, Card, Empty, Chip, Display, Icon, Label, LiveDot, Loading, Num, Pills, Row, Screen, Spacer, Tap, TeamBadge, success, tick } from '@/ui/kit';
 import { C, F, R, S, alpha, themed } from '@/ui/theme';
 
 type Filter = 'all' | 'open' | 'live' | 'final';
@@ -65,7 +65,7 @@ export default function Picks() {
 
 
   if (!current) return <Screen><Body>Join or create a league to make picks.</Body></Screen>;
-  if (!w) return <Screen>{loading ? <Loading label="Loading this week's games" /> : <Body>No games scheduled yet.</Body>}</Screen>;
+  if (!w) return <Screen>{loading ? <Loading label="Loading this week's games" /> : <Empty icon="calendar" title="No games yet" body="This week's NFL games appear here as soon as the schedule syncs. Lines lock Tuesday at 12:00 PM ET." />}</Screen>;
 
   const rules = current.rules;
   const ats = rules.mode === 'ats';

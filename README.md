@@ -27,6 +27,13 @@ Same stack as Clutch Up: Expo (iPhone + web from one codebase), Supabase, a test
 - **No pushes:** whole-number lines get half a point (underdog by default).
 - **Invite email:** Resend, one email per person.
 
+## Live project
+
+- Supabase project `pickpool` (ref `argabjnaqchicujslodq`, US East) in the MJ Team organization. Migrations, Edge Functions, function secrets, Vault secrets and the three schedules are in place.
+- Sign-up doesn't wait for an email confirmation (turn "Confirm email" back on under Authentication once a custom SMTP sender is set up).
+- The app's Supabase URL and anon key are EAS environment variables (`preview`, `production`). For a local build run `eas env:pull --environment production`, which writes `.env.local`.
+- Still to add as function secrets (Supabase → Edge Functions → Secrets): `ODDS_API_KEY`, and later `RESEND_API_KEY` with `INVITE_FROM` on a verified domain.
+
 ## Setup
 
 1. Create a Supabase project. Run the migration, then `supabase/cron.sql` (after adding Vault secrets `project_url` and `cron_secret`).

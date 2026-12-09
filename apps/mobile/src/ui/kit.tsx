@@ -62,6 +62,19 @@ export function Loading({ label = 'Loading' }: { label?: string }) {
   );
 }
 
+/** A friendly empty state: an icon, a short title and one line of help. */
+export function Empty({ icon = 'calendar', title, body }: { icon?: IconName; title: string; body?: string }) {
+  return (
+    <View style={{ paddingVertical: 48, paddingHorizontal: S.lg, alignItems: 'center', gap: S.sm }}>
+      <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: C.accentSoft, alignItems: 'center', justifyContent: 'center', marginBottom: S.xs }}>
+        <Icon name={icon} size={26} color={C.accent} />
+      </View>
+      <Text style={[styles.body, { color: C.text, fontFamily: F.bold, fontSize: 17, textAlign: 'center' }]}>{title}</Text>
+      {body ? <Text style={[styles.body, { color: C.sub, textAlign: 'center', maxWidth: 300 }]}>{body}</Text> : null}
+    </View>
+  );
+}
+
 export function Row({ children, gap = S.sm, style }: { children: ReactNode; gap?: number; style?: StyleProp<ViewStyle> }) {
   return <View style={[{ flexDirection: 'row', alignItems: 'center', gap }, style]}>{children}</View>;
 }
@@ -299,6 +312,7 @@ const ICONS = {
   chevronRight: { ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' },
   lock: { ios: 'lock.fill', android: 'lock', web: 'lock' },
   clock: { ios: 'clock', android: 'schedule', web: 'schedule' },
+  calendar: { ios: 'calendar', android: 'calendar_month', web: 'calendar_month' },
   trophy: { ios: 'trophy.fill', android: 'emoji_events', web: 'emoji_events' },
   bolt: { ios: 'bolt.fill', android: 'bolt', web: 'bolt' },
   target: { ios: 'scope', android: 'my_location', web: 'my_location' },
