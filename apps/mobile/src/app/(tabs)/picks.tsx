@@ -50,6 +50,8 @@ export default function Picks() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // What was just submitted, counted as saved straight away while the week reloads in the background.
+  const [justSaved, setJustSaved] = useState<{ key: string; picks: Record<string, Side>; guess: number | null }>({ key: '', picks: {}, guess: null });
   const request = useDraft((s) => s.request);
 
   useEffect(() => {
@@ -83,8 +85,8 @@ export default function Picks() {
   const saved = useMemo(() => {
     const m: Record<string, Side> = {};
     for (const p of w?.picks ?? []) if (p.userId === myId) m[p.gameId] = p.side;
-    return m;
-  }, [w, myId]);
+    return justSaved.key === key ? { ...m, ...justSaved.picks } : m;
+  }, [w, myId, justSaved, key]);
   const mine = useMemo(() => ({ ...saved, ...draft }), [saved, draft]);
 
   const rules = current?.rules;
@@ -93,7 +95,7 @@ export default function Picks() {
   const openGames = games.filter(isOpen);
   const tbGame = w?.tiebreak ? games.find((g) => g.id === w.tiebreak!.gameId) : undefined;
   const tbOpen = !!tbGame && isOpen(tbGame);
-  const savedGuess = w?.tiebreak && myId ? w.tiebreak.guesses[myId] : undefined;
+  const savedGuess = justSaved.key === key && justSaved.guess != null ? justSaved.guess : w?.tiebreak && myId ? w.tiebreak.guesses[myId] : undefined;
   const guess = guessDraft ?? (savedGuess != null ? String(savedGuess) : '');
   const awaitingLines = rules?.mode === 'ats' && openGames.some((g) => !w?.lines.some((l) => l.gameId === g.id));
 
@@ -108,9 +110,12 @@ export default function Picks() {
     try {
       const picks: Record<string, Side> = {};
       for (const g of openGames) picks[g.id] = mine[g.id]!;
-      await api.submitPicks(current.id, w.season, w.week, picks, tbOpen ? Number(guess) : null);
+      const tb = tbOpen ? Number(guess) : null;
+      await api.submitPicks(current.id, w.season, w.week, picks, tb);
       success();
-      setNotice('Picks submitted. You can change them until each game locks.');
+      // Show them as submitted right away (one confirmation: the bar below), then refresh quietly.
+      setJustSaved({ key, picks, guess: tb });
+      setEdit({ key: '', picks: {}, guess: null });
       reloadWeek();
       return true;
     } catch (e) {
@@ -121,7 +126,7 @@ export default function Picks() {
     }
     // openGames is derived from w/clock/rules, all listed.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [current, w, complete, mine, tbOpen, guess, clock, reloadWeek]);
+  }, [current, w, complete, mine, tbOpen, guess, clock, reloadWeek, key]);
 
   // Let tab presses and week changes ask before throwing changes away.
   const setGuard = useDraft((s) => s.set);
