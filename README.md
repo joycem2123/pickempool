@@ -9,7 +9,7 @@ Same stack as Clutch Up: Expo (iPhone + web from one codebase), Supabase, a test
 | --- | --- |
 | `packages/engine` | `@pickpool/engine`: line rules (incl. no-push half points), grading, weekly/season/what-if standings, Tuesday lock time, Odds API parsing. `npm test` |
 | `supabase/migrations` | Postgres schema with row-level security (picks hidden until kickoff, commissioner-only invites and dues). `node supabase/tests/rls.test.mjs` |
-| `supabase/functions` | Edge Functions: `sync-schedule`, `lock-lines`, `sync-scores`, `send-invites` |
+| `supabase/functions` | Edge Functions: `sync-schedule`, `lock-lines`, `sync-scores`, `send-invites`, `league-story` |
 | `supabase/cron.sql` | Schedules for the three jobs (run once in the SQL editor) |
 | `apps/mobile` | Expo Router app. Runs on demo data until Supabase keys are set |
 
@@ -34,12 +34,12 @@ Same stack as Clutch Up: Expo (iPhone + web from one codebase), Supabase, a test
 - Sign-up skips email confirmation (turn it back on once a custom SMTP sender is set up), and the Supabase URL and anon key go in EAS environment variables (`preview`, `production`); for a local build run `eas env:pull --environment production`.
 - Earlier results: `SUPABASE_ACCESS_TOKEN=sbp_... node scripts/backfill-season.mjs <project-ref> [season]` loads finished weeks and DraftKings closing lines from ESPN's public scoreboard (ESPN blocks Supabase's servers, so it runs from a computer). Safe to re-run; weeks with games are skipped. 2026 weeks 1–13 are loaded.
 - Each league has a `start_week` (set when it's created): earlier weeks feed team form and insights but don't count toward members' records.
-- Function secrets to add by hand (Supabase → Edge Functions → Secrets): `ODDS_API_KEY`, later `RESEND_API_KEY` with `INVITE_FROM` on a verified domain.
+- Function secrets to add by hand (Supabase → Edge Functions → Secrets): `ODDS_API_KEY`, `ANTHROPIC_API_KEY` (league stories), later `RESEND_API_KEY` with `INVITE_FROM` on a verified domain.
 
 ## Setup
 
 1. Create a Supabase project. Run the migration, then `supabase/cron.sql` (after adding Vault secrets `project_url` and `cron_secret`).
-2. Function secrets: `ODDS_API_KEY`, `RESEND_API_KEY`, `INVITE_FROM`, `APP_URL`, `CRON_SECRET`, `SEASON`, `SEASON_WEEK1_TUESDAY`.
+2. Function secrets: `ODDS_API_KEY`, `ANTHROPIC_API_KEY`, `RESEND_API_KEY`, `INVITE_FROM`, `APP_URL`, `CRON_SECRET`, `SEASON`, `SEASON_WEEK1_TUESDAY`.
 3. `node scripts/sync-engine.mjs` after changing the engine, so the functions get the new copy.
 4. Deploy the functions: `supabase functions deploy`.
 5. App: copy `apps/mobile/.env.example` to `.env.local` with the project URL and anon key, then `npm start --workspace @pickpool/mobile`.
@@ -52,3 +52,7 @@ Same stack as Clutch Up: Expo (iPhone + web from one codebase), Supabase, a test
 delete from leagues where name = 'Sunday Sim League';
 delete from auth.users where email like 'sim-%@example.com';
 ```
+
+## League stories
+
+`league-story` writes the weekly recap (once every game of the week is final) and the season-to-date recap (through the last finished week). The scoring engine works out the facts (`packages/engine/src/story.ts`); Claude writes the story from them, and it is saved in `league_stories` so each one is written once per league and week. Without `ANTHROPIC_API_KEY`, or if a call fails, the plain built-in recap from the same facts is shown and nothing is saved. A week still in play shows the built-in recap, worked out on the device.

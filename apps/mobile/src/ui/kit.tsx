@@ -304,6 +304,7 @@ export function Chip({ label, tone = 'neutral', style }: { label: string; tone?:
 
 type SymbolName = Parameters<typeof SymbolView>[0]['name'];
 const ICONS = {
+  news: { ios: 'newspaper.fill', android: 'newspaper', web: 'newspaper' },
   flame: { ios: 'flame.fill', android: 'local_fire_department', web: 'local_fire_department' },
   snow: { ios: 'snowflake', android: 'ac_unit', web: 'ac_unit' },
   info: { ios: 'info.circle', android: 'info', web: 'info' },

@@ -14,6 +14,7 @@ import {
 } from '@pickpool/engine';
 
 import { now, startDemoClock } from './clock';
+import { localStory } from './story';
 import type { Api, DuesRow, Invite, League, Me, Member, Person, WeekData } from './model';
 
 const HOUR = 3600000;
@@ -299,6 +300,11 @@ export const demoApi: Api = {
   async seasonWeeks() {
     await wait();
     return Array.from({ length: CURRENT_WEEK - 1 }, (_, i) => weekData(i + 1));
+  },
+  async story(leagueId, kind, week) {
+    const weeks = Array.from({ length: CURRENT_WEEK }, (_, i) => weekData(i + 1));
+    const rules = leagues.find((l) => l.id === leagueId)?.rules ?? leagues[0]!.rules;
+    return localStory(weeks, rules, kind, week);
   },
   async submitPicks(_l, _s, week, picks, tiebreak) {
     const w = data().weeks.get(week)!;

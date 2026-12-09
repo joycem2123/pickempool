@@ -91,16 +91,13 @@ export function weeklyStandings(input: WeekInput): StandingRow[] {
       ? tbGame.homeScore + tbGame.awayScore
       : null;
 
+  // Work these out once per week, not once per member.
+  const early = new Set(games.filter((g) => isEarlyGame(g, games)).map((g) => g.id));
+  const pickBy = new Map(picks.map((p) => [`${p.userId}|${p.gameId}`, p]));
+
   const rows = memberIds.map((userId) => {
     const graded = games.map((g) =>
-      gradePick(
-        g,
-        lineById.get(g.id),
-        picks.find((p) => p.userId === userId && p.gameId === g.id),
-        rules,
-        covers.get(g.id) ?? null,
-        !isEarlyGame(g, games),
-      ),
+      gradePick(g, lineById.get(g.id), pickBy.get(`${userId}|${g.id}`), rules, covers.get(g.id) ?? null, !early.has(g.id)),
     );
     const count = (r: GradedPick['result']) => graded.filter((p) => p.result === r).length;
     const tbPick = tbGame ? graded.find((p) => p.gameId === tbGame.id) : undefined;

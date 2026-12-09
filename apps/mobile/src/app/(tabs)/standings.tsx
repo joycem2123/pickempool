@@ -16,12 +16,14 @@ import { useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 
 import { api, useLoad } from '@/lib/api';
-import type { WeekData } from '@/lib/model';
+import type { LeagueStory, WeekData } from '@/lib/model';
+import { localStory } from '@/lib/story';
 import { useLeagues } from '@/lib/useLeague';
 import { Ring, visibleTeamColor } from '@/ui/charts';
 import { now } from '@/lib/clock';
 import { Avatar, Body, Button, Card, Display, Empty, Icon, Label, Loading, Num, Row, Screen, Segmented, Spacer, Tap, TeamBadge } from '@/ui/kit';
 import { C, F, R, S, alpha, themed } from '@/ui/theme';
+import { StoryCard } from '@/ui/StoryCard';
 import { WeekPicker } from '@/ui/WeekPicker';
 
 type Tab = 'weekly' | 'season' | 'picks' | 'whatif';
@@ -50,6 +52,28 @@ export default function Standings() {
     return { rows: seasonStandings(per, current.rules), before: seasonStandings(per.slice(0, -1), current.rules) };
   }, [counted, current]);
 
+  // Stories: a finished week (and the season so far) come from the server, written once and
+  // saved; a week still in play gets the plain recap worked out on the device.
+  const shownWeek = week.data;
+  const weekCounts = !!current && !!shownWeek && shownWeek.week >= current.startWeek && shownWeek.week <= current.endWeek;
+  const weekFinal = !!shownWeek && shownWeek.games.length > 0 && shownWeek.games.every((g) => g.status === 'final');
+  const serverWeekStory = useLoad(
+    () => (current && shownWeek && weekCounts && weekFinal ? api.story(current.id, 'week', shownWeek.week) : Promise.resolve(null)),
+    [current?.id, shownWeek?.week, weekCounts && weekFinal],
+    'story',
+  );
+  const seasonStory = useLoad(() => (current ? api.story(current.id, 'season') : Promise.resolve(null)), [current?.id, counted.length], 'story');
+  const weekStory = useMemo((): { story: LeagueStory | null | undefined; loading: boolean } => {
+    if (!current || !shownWeek || !weekCounts) return { story: null, loading: false };
+    if (weekFinal && !serverWeekStory.error) return { story: serverWeekStory.data, loading: serverWeekStory.loading };
+    const weeks = [...counted.filter((w) => w.week !== shownWeek.week), shownWeek];
+    return { story: localStory(weeks, current.rules, 'week', shownWeek.week), loading: false };
+  }, [current, shownWeek, weekCounts, weekFinal, serverWeekStory.data, serverWeekStory.error, serverWeekStory.loading, counted]);
+  const seasonStoryShown = useMemo(
+    () => (seasonStory.error && current ? localStory(counted, current.rules, 'season') : seasonStory.data),
+    [seasonStory.error, seasonStory.data, counted, current],
+  );
+
   if (!current) return <Screen><Body>Join or create a league to see standings.</Body></Screen>;
   const showWeek = tab !== 'season';
 
@@ -73,9 +97,16 @@ export default function Standings() {
       />
       {showWeek && <WeekPicker weeks={weeks.data ?? []} value={week.data?.week ?? weekNo} current={thisWeek} onChange={setWeekNo} />}
       {showWeek && !week.data && (week.loading ? <Loading /> : <Empty icon="trophy" title="No standings yet" body="Standings fill in once the first games of the week kick off." />)}
-      {tab === 'weekly' && week.data && <Weekly data={week.data} rules={current.rules} myId={me.data?.id} />}
+      {tab === 'weekly' && week.data && <Weekly data={week.data} rules={current.rules} myId={me.data?.id} story={weekStory.story} storyLoading={weekStory.loading} />}
       {tab === 'season' &&
-        (season.loading ? <Loading /> : <Season weeks={counted} rows={seasonRows.rows} before={seasonRows.before} myId={me.data?.id} />)}
+        (season.loading ? <Loading /> : <Season
+            weeks={counted}
+            rows={seasonRows.rows}
+            before={seasonRows.before}
+            myId={me.data?.id}
+            story={seasonStoryShown}
+            storyLoading={seasonStory.loading}
+          />)}
       {tab === 'picks' && week.data && <AllPicks data={week.data} rules={current.rules} myId={me.data?.id} season={seasonRows.rows} />}
       {tab === 'whatif' && week.data && <WhatIf data={week.data} rules={current.rules} myId={me.data?.id} />}
     </Screen>
@@ -140,10 +171,23 @@ function PlayerRow({
   );
 }
 
-function Weekly({ data, rules, myId }: { data: WeekData; rules: LeagueRules; myId?: string }) {
+function Weekly({
+  data,
+  rules,
+  myId,
+  story,
+  storyLoading,
+}: {
+  data: WeekData;
+  rules: LeagueRules;
+  myId?: string;
+  story?: LeagueStory | null;
+  storyLoading?: boolean;
+}) {
   const rows = weekRows(data, rules);
   const remaining = data.games.filter((g) => g.status !== 'final').length;
-  const leader = rows[0];
+  // No leader to show until a game has been graded.
+  const leader = data.games.some((g) => g.status === 'final') ? rows[0] : undefined;
   return (
     <>
       {leader && (
@@ -159,6 +203,7 @@ function Weekly({ data, rules, myId }: { data: WeekData; rules: LeagueRules; myI
           <Icon name="trophy" color={C.gold} size={28} />
         </Card>
       )}
+      <StoryCard title={remaining ? `Week ${data.week} so far` : `Week ${data.week} in review`} story={story} loading={storyLoading} />
       <Row>
         <Label>Player</Label>
         <Spacer />
@@ -189,7 +234,21 @@ function Weekly({ data, rules, myId }: { data: WeekData; rules: LeagueRules; myI
   );
 }
 
-function Season({ weeks, rows, before, myId }: { weeks: WeekData[]; rows: SeasonRow[]; before: SeasonRow[]; myId?: string }) {
+function Season({
+  weeks,
+  rows,
+  before,
+  myId,
+  story,
+  storyLoading,
+}: {
+  weeks: WeekData[];
+  rows: SeasonRow[];
+  before: SeasonRow[];
+  myId?: string;
+  story?: LeagueStory | null;
+  storyLoading?: boolean;
+}) {
   const first = weeks[weeks.length - 1];
   if (!first) return <Body>No completed weeks yet.</Body>;
   const rankBefore = new Map(before.map((r) => [r.userId, r.rank]));
@@ -213,6 +272,7 @@ function Season({ weeks, rows, before, myId }: { weeks: WeekData[]; rows: Season
           ),
         )}
       </View>
+      <StoryCard title={story ? `Season so far · through Week ${story.week}` : 'Season so far'} story={story} loading={storyLoading} />
       <Row>
         <Label>Player · weeks won</Label>
         <Spacer />

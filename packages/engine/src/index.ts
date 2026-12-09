@@ -6,3 +6,5 @@ export * from './whatif.ts';
 export * from './week.ts';
 export * from './teams.ts';
 export * from './insights.ts';
+export * from './rows.ts';
+export * from './story.ts';

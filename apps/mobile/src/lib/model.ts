@@ -84,6 +84,15 @@ export interface WeekSummary {
   firstKickoff: string;
 }
 
+/** A league's weekly or season-to-date story. */
+export interface LeagueStory {
+  headline: string;
+  body: string;
+  /** 'claude' = written by Claude and saved; 'template' = the plain built-in recap. */
+  source: 'claude' | 'template';
+  week: number;
+}
+
 export interface WeekData {
   season: number;
   week: number;
@@ -153,4 +162,6 @@ export interface Api {
   invites(leagueId: string): Promise<Invite[]>;
   addInvites(leagueId: string, rows: { email: string; firstName?: string }[]): Promise<number>;
   sendInvites(leagueId: string, note?: string): Promise<number>;
+  /** The story for a finished week, or the season so far (through the last finished week). */
+  story(leagueId: string, kind: 'week' | 'season', week?: number): Promise<LeagueStory | null>;
 }

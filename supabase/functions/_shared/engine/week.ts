@@ -6,17 +6,28 @@ export const LOCK_WEEKDAY = 2; // Tuesday (0 = Sunday)
 export const LOCK_HOUR = 12;
 
 /** UTC offset of a time zone at an instant, in minutes (e.g. -300 for EST, -240 for EDT). */
+// Creating a formatter is slow; make one per time zone and reuse it.
+const formatters = new Map<string, Intl.DateTimeFormat>();
+function formatterFor(timeZone: string): Intl.DateTimeFormat {
+  let f = formatters.get(timeZone);
+  if (!f) {
+    f = new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    });
+    formatters.set(timeZone, f);
+  }
+  return f;
+}
+
 function tzOffsetMinutes(at: Date, timeZone: string): number {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone,
-    hourCycle: 'h23',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-  }).formatToParts(at);
+  const parts = formatterFor(timeZone).formatToParts(at);
   const get = (t: string) => Number(parts.find((p) => p.type === t)?.value);
   const asUtc = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second'));
   return Math.round((asUtc - at.getTime()) / 60000);
@@ -49,9 +60,17 @@ export function lineLockTime(firstKickoff: Date): Date {
 }
 
 /** Day of the week (0 = Sunday) of an instant, in Eastern time. */
+const weekdays = new Map<string, number>();
 export function easternWeekday(iso: string): number {
-  const at = new Date(iso);
-  return new Date(at.getTime() + tzOffsetMinutes(at, LOCK_TIMEZONE) * 60000).getUTCDay();
+  let day = weekdays.get(iso);
+  if (day == null) {
+    const at = new Date(iso);
+    day = new Date(at.getTime() + tzOffsetMinutes(at, LOCK_TIMEZONE) * 60000).getUTCDay();
+    // Kickoff times repeat constantly; remember them (bounded so it can't grow forever).
+    if (weekdays.size > 5000) weekdays.clear();
+    weekdays.set(iso, day);
+  }
+  return day;
 }
 
 /**
