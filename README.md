@@ -43,3 +43,12 @@ Same stack as Clutch Up: Expo (iPhone + web from one codebase), Supabase, a test
 3. `node scripts/sync-engine.mjs` after changing the engine, so the functions get the new copy.
 4. Deploy the functions: `supabase functions deploy`.
 5. App: copy `apps/mobile/.env.example` to `.env.local` with the project URL and anon key, then `npm start --workspace @pickpool/mobile`.
+
+## Sample league for demos
+
+`scripts/simulate-league.sql` creates "Sunday Sim League": 19 made-up players (emails `sim-…@example.com`, no way to sign in as them) plus a commissioner you choose by username, with picks and tiebreakers for every finished week and most of the current week. Set `commish_username` at the top and run it in the Supabase SQL editor. Running it again replaces the previous copy. Remove it with:
+
+```sql
+delete from leagues where name = 'Sunday Sim League';
+delete from auth.users where email like 'sim-%@example.com';
+```

@@ -89,6 +89,18 @@ function must<T>(res: { data: T; error: { message: string } | null }): NonNullab
   return res.data as NonNullable<T>;
 }
 
+/** The server returns at most 1,000 rows per request; fetch a long list page by page. */
+async function allRows(page: (from: number, to: number) => PromiseLike<{ data: Row[] | null; error: { message: string } | null }>): Promise<Row[]> {
+  const size = 1000;
+  const out: Row[] = [];
+  for (let from = 0; ; from += size) {
+    const { data, error } = await page(from, from + size - 1);
+    if (error) throw new Error(error.message);
+    out.push(...(data ?? []));
+    if (!data || data.length < size) return out;
+  }
+}
+
 export function makeSupabaseApi(url: string, anonKey: string): Api {
   const sb: SupabaseClient = createClient(url, anonKey, {
     auth: {
@@ -218,13 +230,17 @@ export function makeSupabaseApi(url: string, anonKey: string): Api {
       const nowIso = new Date().toISOString();
       const [weeks, games, members] = await Promise.all([
         sb.from('weeks').select('*').eq('season', league.season).lte('first_kickoff', nowIso).order('week').then(must),
-        sb.from('games').select('*, locked_lines(*)').eq('season', league.season).order('kickoff').then(must),
+        allRows((from, to) => sb.from('games').select('*, locked_lines(*)').eq('season', league.season).order('kickoff').order('id').range(from, to)),
         membersOf(leagueId),
       ]);
       const ids = games.map((g: Row) => g.id);
       const [picks, guesses] = await Promise.all([
-        ids.length ? sb.from('picks').select('user_id, game_id, side').eq('league_id', leagueId).then(must) : Promise.resolve([]),
-        sb.from('tiebreak_guesses').select('user_id, total, week').eq('league_id', leagueId).eq('season', league.season).then(must),
+        ids.length
+          ? allRows((from, to) => sb.from('picks').select('user_id, game_id, side').eq('league_id', leagueId).order('game_id').order('user_id').range(from, to))
+          : Promise.resolve([]),
+        allRows((from, to) =>
+          sb.from('tiebreak_guesses').select('user_id, total, week').eq('league_id', leagueId).eq('season', league.season).order('week').order('user_id').range(from, to),
+        ),
       ]);
       return weeks.map((w: Row): WeekData => {
         const wg = games.filter((g: Row) => g.week === w.week);
