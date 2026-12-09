@@ -93,7 +93,7 @@ function Invites({ leagueId, name, code }: { leagueId: string; name: string; cod
   const parsed = parseEmails(text, (invites.data ?? []).filter((i) => i.status === 'joined').map((i) => i.email));
   const ready = parsed.filter((p) => p.status === 'ready');
   const link = `${INVITE_BASE}/join-league?code=${code}`;
-  const shareLink = () => Share.share({ message: `Join ${name} on PickPool: ${link} (code ${code})` });
+  const shareLink = () => Share.share({ message: `Join ${name} on Laces Out: ${link} (code ${code})` });
 
   async function send() {
     setBusy(true);
@@ -242,7 +242,7 @@ function Dues({ leagueId, amountCents }: { leagueId: string; amountCents: number
         </View>
       ))}
       <Body style={{ fontSize: 12 }}>
-        PickPool doesn’t hold or move money between players. Ticking a box is only your record; members see their own status. Every change is logged.
+        Laces Out doesn’t hold or move money between players. Ticking a box is only your record; members see their own status. Every change is logged.
       </Body>
     </>
   );

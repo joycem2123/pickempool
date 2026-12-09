@@ -1,4 +1,4 @@
-# PickPool
+# Laces Out
 
 NFL pick'em pools: free for players, one fee per league for the commissioner.
 Same stack as Clutch Up: Expo (iPhone + web from one codebase), Supabase, a tested TypeScript engine.
@@ -29,7 +29,7 @@ Same stack as Clutch Up: Expo (iPhone + web from one codebase), Supabase, a test
 
 ## Live project
 
-- Development runs on a **free** Supabase organization, "PickPool Dev": project `pickpool` (ref `dkarlxtzyqchslsnaqxp`, US East). Migrations, Edge Functions, function secrets, Vault secrets and the three schedules are in place. Move it to a paid organization only at launch (Supabase → project settings → Transfer project).
+- Development runs on a **free** Supabase organization, "Laces Out Dev": project `pickpool` (ref `dkarlxtzyqchslsnaqxp`, US East). Migrations, Edge Functions, function secrets, Vault secrets and the three schedules are in place. Move it to a paid organization only at launch (Supabase → project settings → Transfer project).
 - Free projects pause after a week with no activity; restore from the dashboard if that happens.
 - Sign-up skips email confirmation (turn it back on once a custom SMTP sender is set up), and the Supabase URL and anon key go in EAS environment variables (`preview`, `production`); for a local build run `eas env:pull --environment production`.
 - Earlier results: `SUPABASE_ACCESS_TOKEN=sbp_... node scripts/backfill-season.mjs <project-ref> [season]` loads finished weeks and DraftKings closing lines from ESPN's public scoreboard (ESPN blocks Supabase's servers, so it runs from a computer). Safe to re-run; weeks with games are skipped. 2026 weeks 1–13 are loaded.

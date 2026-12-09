@@ -1,7 +1,7 @@
 import { StyleSheet } from 'react-native';
 
 /**
- * PickPool design tokens. Light by default; dark ("stadium at night") is a setting.
+ * Laces Out design tokens. Light by default; dark ("stadium at night") is a setting.
  * One accent colour, which follows the user's favourite team if they chose one.
  *
  * `C` is updated in place by `applyTheme`, and the root layout remounts the app when

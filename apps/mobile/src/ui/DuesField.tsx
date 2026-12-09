@@ -10,7 +10,7 @@ export function DuesField({ value, onChange }: { value: number | null; onChange:
   return (
     <Toggle
       label="Collect dues"
-      help="Players pay you directly (cash, Venmo…). PickPool only keeps track of who has paid."
+      help="Players pay you directly (cash, Venmo…). Laces Out only keeps track of who has paid."
       value={value != null}
       onChange={(on) => {
         if (!on) return onChange(null);

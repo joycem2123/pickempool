@@ -76,7 +76,7 @@ export default function LeagueTab() {
               label="Share"
               onPress={() =>
                 Share.share({
-                  message: `Join ${current.name} on PickPool: https://pickpool.expo.app/join-league?code=${current.inviteCode} (code ${current.inviteCode})`,
+                  message: `Join ${current.name} on Laces Out: https://pickpool.expo.app/join-league?code=${current.inviteCode} (code ${current.inviteCode})`,
                 })
               }
             />

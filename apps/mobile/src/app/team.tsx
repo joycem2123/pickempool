@@ -27,7 +27,7 @@ export default function TeamPicker() {
       <View style={{ gap: 6 }}>
         <Label color={C.accent}>Make it yours</Label>
         <Display size={36}>Who do you root for?</Display>
-        <Body>Your team’s colours become the colours of PickPool. You can change it any time.</Body>
+        <Body>Your team’s colours become the colours of Laces Out. You can change it any time.</Body>
       </View>
 
       {DIVISIONS.map((d) => {
@@ -64,7 +64,7 @@ export default function TeamPicker() {
         );
       })}
 
-      {team && <Button label="Use PickPool's colours instead" kind="secondary" onPress={() => choose(null)} />}
+      {team && <Button label="Use Laces Out colours instead" kind="secondary" onPress={() => choose(null)} />}
     </Screen>
   );
 }

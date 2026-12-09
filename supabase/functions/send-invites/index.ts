@@ -11,13 +11,13 @@ function inviteEmail(opts: { firstName: string | null; commish: string; league: 
   const pool = opts.mode === 'ats' ? "an NFL pick'em against the spread" : "an NFL pick'em";
   const note = opts.note ? `<p style="background:#F5F6F3;border-radius:8px;padding:10px 12px;color:#374151">"${escape(opts.note)}"</p>` : '';
   return `<div style="font-family:Inter,Arial,sans-serif;font-size:15px;line-height:1.5;color:#111827;max-width:520px">
-  <div style="background:#0F1B2D;color:#fff;padding:14px 16px;font-weight:700;font-size:18px">PickPool</div>
+  <div style="background:#7A3B1C;color:#fff;padding:14px 16px;font-weight:700;font-size:18px;letter-spacing:.04em">LACES OUT</div>
   <div style="padding:16px">
     <p>${hi}</p>
     <p><strong>${escape(opts.commish)}</strong> invited you to join <strong>${escape(opts.league)}</strong>, ${pool}.</p>
     ${note}
     <p><a href="${opts.link}" style="display:inline-block;background:#166534;color:#fff;font-weight:700;padding:12px 18px;border-radius:10px;text-decoration:none">Create account &amp; join</a></p>
-    <p style="font-size:12px;color:#4B5563">Or enter code ${opts.code} in the app. PickPool is free for players.</p>
+    <p style="font-size:12px;color:#4B5563">Or enter code ${opts.code} in the app. Laces Out is free for players.</p>
   </div></div>`;
 }
 
@@ -46,7 +46,7 @@ Deno.serve(async (req) => {
     return json({ error: "Email sending isn't set up yet. Share the invite link or code instead." }, 503);
   }
   const appUrl = Deno.env.get('APP_URL')!; // e.g. https://pickpool.app/app
-  const from = Deno.env.get('INVITE_FROM')!; // e.g. "PickPool <invites@mail.pickpool.app>"
+  const from = Deno.env.get('INVITE_FROM')!; // e.g. "Laces Out <invites@mail.pickpool.app>"
   const subject = `${profile?.display_name ?? 'Your commissioner'} invited you to ${league.name}`;
   const emails = invites.map((i) => ({
     from,

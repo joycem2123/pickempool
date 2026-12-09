@@ -6,7 +6,7 @@ interface AppState {
   /** League the Picks / Standings / League tabs show. */
   leagueId: string | null;
   setLeague: (id: string) => void;
-  /** Team code; its colours theme the app. Null = PickPool's own colours. */
+  /** Team code; its colours theme the app. Null = Laces Out's own colours. */
   favoriteTeam: string | null;
   setFavoriteTeam: (code: string | null) => void;
   /** Light (default), dark, or follow the phone's setting */

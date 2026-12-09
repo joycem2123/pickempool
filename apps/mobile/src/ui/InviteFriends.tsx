@@ -7,7 +7,7 @@ import { Avatar, Body, Button, Card, Chip, Icon, Tap } from '@/ui/kit';
 import { C, F, R, S, themed } from '@/ui/theme';
 
 /**
- * Invite people already on PickPool: search anyone by name or username, or tick friends
+ * Invite people already on Laces Out: search anyone by name or username, or tick friends
  * (people you follow) from the list at the bottom. They get the invite on their Home screen.
  */
 export function InviteFriends({ leagueId }: { leagueId: string }) {
@@ -76,7 +76,7 @@ export function InviteFriends({ leagueId }: { leagueId: string }) {
   const found = q.trim().length >= 2 ? (results.data ?? []) : [];
   return (
     <Card>
-      <Text style={styles.h2}>Invite people on PickPool</Text>
+      <Text style={styles.h2}>Invite people on Laces Out</Text>
       <Body style={{ fontSize: 13 }}>No email needed. They get the invite in the app and join with one tap.</Body>
       <View style={styles.search}>
         <Icon name="search" size={16} color={C.sub} />

@@ -16,7 +16,7 @@ export default function PersonScreen() {
 
   if (person.loading) return <Screen><Loading /></Screen>;
   const p = person.data;
-  if (!p) return <Screen><Empty icon="people" title="Not found" body="This person isn't on PickPool anymore." /></Screen>;
+  if (!p) return <Screen><Empty icon="people" title="Not found" body="This person isn't on Laces Out anymore." /></Screen>;
   const isFollowing = following ?? p.following;
 
   return (

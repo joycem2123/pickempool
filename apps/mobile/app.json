@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "PickPool",
+    "name": "Laces Out",
     "slug": "pickpool",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -8,18 +8,18 @@
     "scheme": "pickpool",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon",
-      "bundleIdentifier": "com.pickpool.app"
+      "icon": "./assets/images/icon.png",
+      "bundleIdentifier": "com.lacesout.app"
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#0F1B2D",
+        "backgroundColor": "#7A3B1C",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.pickpool.app"
+      "package": "com.lacesout.app"
     },
     "web": {
       "output": "static",
@@ -30,9 +30,9 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#0F1B2D",
+          "backgroundColor": "#7A3B1C",
           "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "imageWidth": 120
         }
       ]
     ],

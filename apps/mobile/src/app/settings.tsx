@@ -95,7 +95,7 @@ export default function Settings() {
       <View style={styles.rowCard}>
         <View style={{ flex: 1, gap: 4 }}>
           <Label>Money</Label>
-          <Text style={styles.body}>Free to play. PickPool never holds or moves money between players.</Text>
+          <Text style={styles.body}>Free to play. Laces Out never holds or moves money between players.</Text>
         </View>
       </View>
 

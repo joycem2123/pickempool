@@ -187,7 +187,7 @@ export interface Api {
   invites(leagueId: string): Promise<Invite[]>;
   addInvites(leagueId: string, rows: { email: string; firstName?: string }[]): Promise<number>;
   sendInvites(leagueId: string, note?: string): Promise<number>;
-  /** Invite people already on PickPool (no email needed). Returns how many were new. */
+  /** Invite people already on Laces Out (no email needed). Returns how many were new. */
   inviteUsers(leagueId: string, userIds: string[]): Promise<number>;
   /** People invited in the app who haven't joined yet (commissioners). */
   pendingUserInvites(leagueId: string): Promise<Person[]>;
