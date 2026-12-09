@@ -3,9 +3,10 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { Text, TextInput, View } from 'react-native';
 
-import { api } from '@/lib/api';
+import { api, useLoad } from '@/lib/api';
 import { useApp } from '@/store/app';
-import { Body, Button, Screen } from '@/ui/kit';
+import { EntryForm, entryReady, type Entry } from '@/ui/EntryForm';
+import { Body, Button, Label, Screen } from '@/ui/kit';
 import { RulesForm } from '@/ui/RulesForm';
 import { C, F, R, S, themed } from '@/ui/theme';
 
@@ -15,11 +16,15 @@ export default function CreateLeague() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const setLeague = useApp((s) => s.setLeague);
+  const me = useLoad(() => api.me(), [], 'me');
+  const [entry, setEntry] = useState<Entry | null>(null);
+  const mine = entry ?? { name: me.data?.name ?? '', autoPick: null };
 
   async function create() {
     setBusy(true);
     try {
       const l = await api.createLeague({ name: name.trim(), rules });
+      await api.setEntry(l.id, mine.name, mine.autoPick!);
       setLeague(l.id);
       router.replace('/commissioner');
     } catch (e) {
@@ -36,9 +41,11 @@ export default function CreateLeague() {
         <TextInput accessibilityLabel="League name" value={name} onChangeText={setName} placeholder="Office Sunday Pool" style={styles.input} placeholderTextColor={C.sub} />
       </View>
       <RulesForm rules={rules} onChange={setRules} />
+      <Label>You, as a player</Label>
+      <EntryForm value={mine} onChange={setEntry} />
       <Body style={{ fontSize: 13 }}>You can change these later in the commissioner centre. Changes apply from the next week.</Body>
       {error && <Text style={{ color: C.loss }}>{error}</Text>}
-      <Button label="Create league & invite friends" onPress={create} disabled={busy || !name.trim()} />
+      <Button label="Create league & invite friends" onPress={create} disabled={busy || !name.trim() || !entryReady(mine)} />
     </Screen>
   );
 }

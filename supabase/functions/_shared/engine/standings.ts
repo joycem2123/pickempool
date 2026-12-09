@@ -1,5 +1,5 @@
 import { coverFor, gradePick } from './grade.ts';
-import type { Cover, Game, GradedPick, LeagueRules, LockedLine, Pick, SeasonTiebreaker, WeeklyTiebreaker } from './types.ts';
+import type { AutoPick, Cover, Game, GradedPick, LeagueRules, LockedLine, Pick, SeasonTiebreaker, WeeklyTiebreaker } from './types.ts';
 import { isEarlyGame } from './week.ts';
 
 export interface WeekInput {
@@ -10,6 +10,8 @@ export interface WeekInput {
   rules: LeagueRules;
   /** The game whose total points decide weekly ties, and each member's guess. */
   tiebreak?: { gameId: string; guesses: Record<string, number> };
+  /** Each member's own autopick choice; members without one fall back to the league rule. */
+  autoPicks?: Record<string, AutoPick>;
   /** What-if: results to assume for games that aren't final yet. */
   assume?: Record<string, Cover>;
 }
@@ -80,7 +82,7 @@ const WEEKLY_KEYS: Record<WeeklyTiebreaker, Key<Omit<StandingRow, 'rank' | 'rank
 
 /** Weekly standings for one league and week. Pass `assume` for what-if scenarios. */
 export function weeklyStandings(input: WeekInput): StandingRow[] {
-  const { memberIds, games, lines, picks, rules, tiebreak, assume = {} } = input;
+  const { memberIds, games, lines, picks, rules, tiebreak, autoPicks = {}, assume = {} } = input;
   const lineById = new Map(lines.map((l) => [l.gameId, l]));
   const covers = new Map(
     games.map((g) => [g.id, assume[g.id] ?? coverFor(g, lineById.get(g.id), rules)] as const),
@@ -96,8 +98,10 @@ export function weeklyStandings(input: WeekInput): StandingRow[] {
   const pickBy = new Map(picks.map((p) => [`${p.userId}|${p.gameId}`, p]));
 
   const rows = memberIds.map((userId) => {
+    const choice = autoPicks[userId];
+    const memberRules = choice ? { ...rules, missedPick: choice } : rules;
     const graded = games.map((g) =>
-      gradePick(g, lineById.get(g.id), pickBy.get(`${userId}|${g.id}`), rules, covers.get(g.id) ?? null, !early.has(g.id)),
+      gradePick(g, lineById.get(g.id), pickBy.get(`${userId}|${g.id}`), memberRules, covers.get(g.id) ?? null, !early.has(g.id)),
     );
     const count = (r: GradedPick['result']) => graded.filter((p) => p.result === r).length;
     const tbPick = tbGame ? graded.find((p) => p.gameId === tbGame.id) : undefined;

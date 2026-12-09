@@ -55,6 +55,9 @@ begin
   select lg, x, 'member', 1 from unnest(uids[2:]) x
   on conflict do nothing;
   update league_members set start_week = 1 where league_id = lg;
+  -- Sim players have already finished joining: a name in the league and an autopick.
+  update league_members m set display_name = p.display_name, autopick = 'favorite'
+    from profiles p where p.id = m.user_id and m.league_id = lg and m.user_id <> all (uids[1:2]);
 
   for wk in 1 .. 13 loop
     select g2.id, ll.total into last_game, last_total

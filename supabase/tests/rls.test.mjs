@@ -179,4 +179,13 @@ await as(B, `delete from leagues where id = $1`, [league.id]);
 assert.equal((await db.query('select count(*)::int as n from leagues where id = $1', [league.id])).rows[0].n, 1);
 ok('co-commissioners run the league but cannot remove, demote or replace the commissioner');
 
+// Each member sets their own league name and autopick; names are unique per league
+await as(A, `select set_entry($1, 'The Commish', 'favorite')`, [league.id]);
+await fails(as(B, `select set_entry($1, 'the commish ', 'home')`, [league.id]), 'duplicate league name');
+await fails(as(B, `select set_entry($1, 'Bee', 'loss')`, [league.id]), 'invalid autopick');
+await fails(as('00000000-0000-0000-0000-000000000010', `select set_entry($1, 'Late', 'home')`, [league.id]), 'outsider entry');
+await as(B, `select set_entry($1, 'Bee', 'underdog')`, [league.id]);
+assert.deepEqual((await db.query(`select display_name, autopick from league_members where league_id = $1 and user_id = '${B}'`, [league.id])).rows[0], { display_name: 'Bee', autopick: 'underdog' });
+ok('members set their own unique league name and autopick');
+
 console.log(`\nAll ${n} RLS checks passed`);

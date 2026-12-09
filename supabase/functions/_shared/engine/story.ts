@@ -5,7 +5,7 @@ import { coverFor } from './grade.ts';
 import { leagueSpread, formatSpread } from './lines.ts';
 import { seasonStandings, weeklyStandings, type SeasonRow, type StandingRow } from './standings.ts';
 import { teamCode } from './teams.ts';
-import type { Game, LeagueRules, LockedLine, Pick } from './types.ts';
+import type { AutoPick, Game, LeagueRules, LockedLine, Pick } from './types.ts';
 import { tiebreakGame } from './week.ts';
 
 export interface StoryWeekInput {
@@ -15,6 +15,7 @@ export interface StoryWeekInput {
   picks: Pick[];
   memberIds: string[];
   tiebreak?: { gameId: string; guesses: Record<string, number> };
+  autoPicks?: Record<string, AutoPick>;
 }
 
 export interface StoryInput {
@@ -101,7 +102,7 @@ const pct = (n: number, d: number) => (d ? Math.round((100 * n) / d) : 0);
 const isFinalWeek = (w: StoryWeekInput) => w.games.length > 0 && w.games.every((g) => g.status === 'final');
 
 function weekRows(w: StoryWeekInput, rules: LeagueRules): StandingRow[] {
-  return weeklyStandings({ memberIds: w.memberIds, games: w.games, lines: w.lines, picks: w.picks, rules, tiebreak: w.tiebreak });
+  return weeklyStandings({ memberIds: w.memberIds, games: w.games, lines: w.lines, picks: w.picks, rules, tiebreak: w.tiebreak, autoPicks: w.autoPicks });
 }
 
 function recordOf(r: { wins: number; losses: number; pushes: number }, rules: LeagueRules) {

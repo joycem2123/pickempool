@@ -78,7 +78,7 @@ async function loadLeague(db: ReturnType<typeof admin>, leagueId: string) {
     allRows((f, t) =>
       db.from('games').select('*, locked_lines(*)').eq('season', season).gte('week', startWeek).lte('week', endWeek).order('kickoff').order('id').range(f, t),
     ),
-    allRows((f, t) => db.from('league_members').select('user_id, profiles(display_name)').eq('league_id', leagueId).order('user_id').range(f, t)),
+    allRows((f, t) => db.from('league_members').select('user_id, display_name, autopick, profiles(display_name)').eq('league_id', leagueId).order('user_id').range(f, t)),
     allRows((f, t) =>
       db
         .from('picks')
@@ -94,7 +94,8 @@ async function loadLeague(db: ReturnType<typeof admin>, leagueId: string) {
     ),
   ]);
   const memberIds = members.map((m) => m.user_id as string);
-  const names = Object.fromEntries(members.map((m) => [m.user_id, (m.profiles?.display_name as string) ?? 'Player']));
+  const names = Object.fromEntries(members.map((m) => [m.user_id, (m.display_name ?? m.profiles?.display_name ?? 'Player') as string]));
+  const autoPicks = Object.fromEntries(members.filter((m) => m.autopick).map((m) => [m.user_id, m.autopick]));
   const weekNos = [...new Set(games.map((g) => g.week as number))].sort((a, b) => a - b);
   const input: StoryInput = {
     rules: rulesFromRow(league),
@@ -109,6 +110,7 @@ async function loadLeague(db: ReturnType<typeof admin>, leagueId: string) {
         lines: wg.filter((g) => g.locked_lines).map((g) => lineFromRow(g.locked_lines)),
         picks: picks.filter((p) => ids.has(p.game_id)).map((p): Pick => ({ userId: p.user_id, gameId: p.game_id, side: p.side })),
         memberIds,
+        autoPicks,
         tiebreak: last
           ? { gameId: last.id, guesses: Object.fromEntries(guesses.filter((g) => g.week === week).map((g) => [g.user_id, g.total])) }
           : undefined,

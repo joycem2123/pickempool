@@ -20,7 +20,7 @@ import {
 } from '@pickpool/engine';
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Platform, Text, TextInput, View } from 'react-native';
+import { Platform, ScrollView, Text, TextInput, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
 import { api, useLoad } from '@/lib/api';
@@ -30,12 +30,11 @@ import { BOOKS, liveStatus } from '@/lib/games';
 import { useLeagues } from '@/lib/useLeague';
 import { useSeason } from '@/lib/useSeason';
 import { useDraft } from '@/store/draft';
-import { FormDots, SplitBar, visibleTeamColor } from '@/ui/charts';
-import { Body, Button, Card, Empty, Chip, Icon, Label, LiveDot, Loading, Num, Pills, Row, Screen, Spacer, Tap, TeamBadge, success, tick } from '@/ui/kit';
+import { FormDots, SplitBar } from '@/ui/charts';
+import { Body, Button, Card, Empty, Chip, Icon, Label, LiveDot, Loading, Num, Row, Screen, Spacer, Tap, TeamBadge, success, tick } from '@/ui/kit';
 import { C, F, R, S, alpha, themed } from '@/ui/theme';
 import { WeekPicker } from '@/ui/WeekPicker';
 
-type Filter = 'all' | 'open' | 'live' | 'final';
 
 export default function Picks() {
   const { current } = useLeagues();
@@ -44,7 +43,6 @@ export default function Picks() {
   const weeks = useLoad(() => (current ? api.weeks(current.id) : Promise.resolve([])), [current?.id], 'weeks');
   const [thisWeek, setThisWeek] = useState<number>();
   const [clock, setClock] = useState(now);
-  const [filter, setFilter] = useState<Filter>('all');
   // Unsubmitted changes for one league and week, shown on top of what's saved.
   // Once submitted they match what's saved, so nothing reads as changed (and nothing flickers).
   const [edit, setEdit] = useState<{ key: string; picks: Record<string, Side>; guess: string | null }>({ key: '', picks: {}, guess: null });
@@ -166,12 +164,7 @@ export default function Picks() {
 
   const ats = rules.mode === 'ats';
   const nextLock = openGames.map((g) => pickLockTime(g, games, rules)).sort((a, b) => a - b)[0];
-  const counts = {
-    open: openGames.length,
-    live: games.filter((g) => g.status === 'live').length,
-    final: games.filter((g) => g.status === 'final').length,
-  };
-  const shown = games.filter((g) => (filter === 'all' ? true : filter === 'open' ? isOpen(g) : filter === 'live' ? g.status === 'live' : g.status === 'final'));
+  const shown = games;
   const groups: { label: string; games: Game[] }[] = [];
   for (const g of shown) {
     const label = `${dayLabel(g.kickoff)} · ${timeLabel(g.kickoff)}`;
@@ -215,26 +208,15 @@ export default function Picks() {
         </Text>
       </Row>
 
-      <Row gap={S.sm}>
-        <View style={[styles.tally, { backgroundColor: C.winSoft }]}>
-          <Num size={20} color={C.win}>
-            {tally.win}
-          </Num>
-          <Text style={[styles.tallyLabel, { color: C.win }]}>Won</Text>
-        </View>
-        <View style={[styles.tally, { backgroundColor: C.lossSoft }]}>
-          <Num size={20} color={C.loss}>
-            {tally.loss}
-          </Num>
-          <Text style={[styles.tallyLabel, { color: C.loss }]}>Lost</Text>
-        </View>
-        <View style={[styles.tally, { backgroundColor: C.accentSoft }]}>
-          <Num size={20} color={C.accent}>
-            {tally.pending}
-          </Num>
-          <Text style={[styles.tallyLabel, { color: C.accent }]}>To play</Text>
-        </View>
-      </Row>
+      {tally.win + tally.loss + tally.pending > 0 && (
+        <Text style={styles.tallyLine}>
+          <Text style={{ color: C.win }}>{tally.win} won</Text>
+          {'  ·  '}
+          <Text style={{ color: C.loss }}>{tally.loss} lost</Text>
+          {'  ·  '}
+          <Text style={{ color: C.text }}>{tally.pending} to play</Text>
+        </Text>
+      )}
 
       {follower && (
         <Card style={{ flexDirection: 'row', gap: S.sm, alignItems: 'center' }}>
@@ -273,17 +255,6 @@ export default function Picks() {
 
       {submitBar}
 
-      <Pills
-        value={filter}
-        onChange={setFilter}
-        options={[
-          { value: 'all', label: 'All games', count: games.length },
-          { value: 'open', label: 'Open', count: counts.open },
-          { value: 'live', label: 'Live', count: counts.live },
-          { value: 'final', label: 'Final', count: counts.final },
-        ]}
-      />
-
       {groups.map((grp) => (
         <View key={grp.label} style={{ gap: S.sm }}>
           <Label style={{ marginTop: S.sm }}>{grp.label}</Label>
@@ -312,7 +283,7 @@ export default function Picks() {
       ))}
       {!shown.length && <Body style={{ textAlign: 'center', paddingVertical: S.xl }}>No games here right now.</Body>}
 
-      {w.tiebreak && tbGame && filter === 'all' && !follower && (
+      {w.tiebreak && tbGame && !follower && (
         <Card style={{ flexDirection: 'row', alignItems: 'center', gap: S.md }}>
           <View style={{ flex: 1, gap: 2 }}>
             <Label color={C.gold}>Tiebreaker</Label>
@@ -338,7 +309,7 @@ export default function Picks() {
         </Card>
       )}
 
-      {filter === 'all' && submitBar}
+      {submitBar}
     </Screen>
   );
 }
@@ -355,22 +326,18 @@ const QUICK: { value: Quick; label: string }[] = [
 /** Fill every open game in one tap. Random reshuffles each time it's pressed. */
 function QuickPicks({ onPick }: { onPick: (how: Quick) => void }) {
   return (
-    <View style={styles.quick}>
-      <Row gap={6}>
-        <Icon name="bolt" size={14} color={C.accent} />
-        <Text style={styles.quickLabel}>Quick picks</Text>
-        <Spacer />
-        <Text style={styles.sub}>Fills every open game</Text>
+    <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.quick}>
+      <Row gap={4}>
+        <Icon name="bolt" size={13} color={C.accent} />
+        <Text style={styles.quickLabel}>Quick</Text>
       </Row>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: S.sm }}>
-        {QUICK.map((q) => (
-          <Tap key={q.value} onPress={() => onPick(q.value)} accessibilityLabel={`Quick pick: ${q.label}`} style={styles.quickBtn}>
-            {q.value === 'random' && <Icon name="swap" size={13} color={C.text} />}
-            <Text style={styles.quickText}>{q.label}</Text>
-          </Tap>
-        ))}
-      </View>
-    </View>
+      {QUICK.map((q) => (
+        <Tap key={q.value} onPress={() => onPick(q.value)} accessibilityLabel={`Quick pick: ${q.label}`} style={styles.quickBtn}>
+          {q.value === 'random' && <Icon name="swap" size={12} color={C.text} />}
+          <Text style={styles.quickText}>{q.label}</Text>
+        </Tap>
+      ))}
+    </ScrollView>
   );
 }
 
@@ -524,6 +491,7 @@ function GameCard({
           spread={ats && spread != null ? spreadFor(s, spread) : null}
           ats={ats}
           chosen={side === s}
+          other={!!side && side !== s}
           disabled={locked || noLine}
           winProb={insight.winProb ? insight.winProb[s] : null}
           onPress={() => onPick(s)}
@@ -554,7 +522,7 @@ function GameCard({
               tone={live.state === 'ahead' ? 'win' : live.state === 'behind' ? 'loss' : 'push'}
             />
           ) : locked && !side ? (
-            <Chip label={rules.missedPick === 'loss' || early ? 'Missed · counts as a loss' : 'Missed · auto-picked'} tone="loss" />
+            <Chip label={early ? 'Missed · counts as a loss' : 'Missed · auto-picked'} tone="loss" />
           ) : null}
           {top && graded.result === 'pending' && !live && (
             <Row gap={6} style={{ flex: 1 }}>
@@ -593,6 +561,7 @@ function TeamRow({
   spread,
   ats,
   chosen,
+  other,
   disabled,
   winProb,
   onPress,
@@ -606,6 +575,8 @@ function TeamRow({
   spread: number | null;
   ats: boolean;
   chosen: boolean;
+  /** The other team was picked: shown plain so the pick stands out. */
+  other?: boolean;
   disabled: boolean;
   winProb: number | null;
   onPress: () => void;
@@ -618,7 +589,7 @@ function TeamRow({
       disabled={disabled}
       accessibilityState={{ selected: chosen, disabled }}
       accessibilityLabel={`${team}${spread != null ? ' ' + formatSpread(spread) : ''}`}
-      style={[styles.teamRow, chosen && { backgroundColor: alpha(visibleTeamColor(team), 0.16), borderColor: alpha(visibleTeamColor(team), 0.7) }]}>
+      style={[styles.teamRow, chosen && styles.teamChosen, other && styles.teamOther]}>
       <TeamBadge team={team} size={40} />
       <View style={{ flex: 1, gap: 1 }}>
         <Text style={styles.market} numberOfLines={1}>
@@ -639,9 +610,9 @@ function TeamRow({
           {score ?? '-'}
         </Num>
       )}
-      <View style={[styles.pickBtn, chosen && { backgroundColor: C.accent, borderColor: C.accent }, disabled && !chosen && { opacity: 0.45 }]}>
+      <View style={[styles.pickBtn, chosen && { backgroundColor: C.accent, borderColor: C.accent }, other && styles.pickOther, disabled && !chosen && { opacity: 0.45 }]}>
         {chosen && <Icon name="check" size={14} color={C.accentInk} />}
-        <Text style={[styles.pickText, chosen && { color: C.accentInk }]}>
+        <Text style={[styles.pickText, chosen && { color: C.accentInk }, other && { color: C.dim }]}>
           {ats ? (spread != null ? formatSpread(spread) : '--') : winProb != null ? pct(winProb, 0) : 'Pick'}
         </Text>
       </View>
@@ -748,6 +719,7 @@ const styles = themed(() => ({
   sub: { fontFamily: F.medium, fontSize: 12, color: C.dim, flexShrink: 1 },
   tally: { flex: 1, borderRadius: R.md, paddingVertical: 8, paddingHorizontal: S.md, flexDirection: 'row', alignItems: 'center', gap: 8 },
   tallyLabel: { fontFamily: F.semi, fontSize: 12 },
+  tallyLine: { fontFamily: F.bold, fontSize: 13, color: C.dim },
   cardTitle: { fontFamily: F.bold, fontSize: 15, color: C.text },
   game: { backgroundColor: C.card, borderWidth: 1, borderRadius: R.lg, padding: S.md, gap: S.sm },
   book: { fontFamily: F.medium, fontSize: 11, color: C.dim, flexShrink: 1 },
@@ -761,6 +733,10 @@ const styles = themed(() => ({
     borderColor: 'transparent',
     backgroundColor: C.bgRaised,
   },
+  // Picked: accent outline and tint (not the team colour, which can match the other team's).
+  teamChosen: { backgroundColor: C.accentSoft, borderColor: C.accent, borderWidth: 2 },
+  teamOther: { backgroundColor: 'transparent', opacity: 0.5 },
+  pickOther: { backgroundColor: 'transparent', borderColor: C.lineSoft },
   market: { fontFamily: F.medium, fontSize: 11, color: C.dim },
   nickname: { fontFamily: F.displayHeavy, fontSize: 21, color: C.text, textTransform: 'uppercase', lineHeight: 22 },
   form: { fontFamily: F.medium, fontSize: 11, color: C.dim },
@@ -785,9 +761,9 @@ const styles = themed(() => ({
   panelMeta: { fontFamily: F.medium, fontSize: 12, color: C.dim, flexShrink: 1 },
   factDot: { width: 6, height: 6, borderRadius: 3, marginTop: 6 },
   fact: { fontFamily: F.body, fontSize: 13, lineHeight: 19, color: C.text, flex: 1 },
-  quick: { gap: S.sm, backgroundColor: C.card, borderWidth: 1, borderColor: C.lineSoft, borderRadius: R.md, padding: S.md },
+  quick: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   quickLabel: { fontFamily: F.bold, fontSize: 13, color: C.text },
-  quickBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 7, paddingHorizontal: 12, borderRadius: R.pill, borderWidth: 1, borderColor: C.line, backgroundColor: C.bgRaised },
+  quickBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingVertical: 6, paddingHorizontal: 11, borderRadius: R.pill, borderWidth: 1, borderColor: C.line, backgroundColor: C.bgRaised },
   quickText: { fontFamily: F.semi, fontSize: 13, color: C.text },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 5, paddingHorizontal: 10, borderRadius: R.pill, borderWidth: 1 },
   pillText: { fontFamily: F.semi, fontSize: 12 },

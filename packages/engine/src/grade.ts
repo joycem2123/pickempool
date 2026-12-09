@@ -17,7 +17,9 @@ export function coverFor(game: Game, line: LockedLine | undefined, rules: League
 /** The side a member is given when they miss a pick, or null if a miss counts as a loss. */
 export function autoPickSide(line: LockedLine | undefined, rules: LeagueRules): Side | null {
   if (rules.missedPick === 'home') return 'home';
+  if (rules.missedPick === 'away') return 'away';
   if (rules.missedPick === 'favorite') return line ? favoriteSide(line) : 'home';
+  if (rules.missedPick === 'underdog') return line ? (favoriteSide(line) === 'home' ? 'away' : 'home') : 'away';
   return null;
 }
 

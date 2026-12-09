@@ -5,6 +5,7 @@ import { ActivityIndicator, View } from 'react-native';
 
 import { api, useLoad } from '@/lib/api';
 import { useDraft } from '@/store/draft';
+import { EntryGate } from '@/ui/EntryGate';
 import { LeaveGuard } from '@/ui/LeaveGuard';
 import { C, F } from '@/ui/theme';
 
@@ -56,6 +57,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="league" options={{ title: 'League', tabBarIcon: icon({ ios: 'person.3', android: 'groups', web: 'groups' }) }} />
     </Tabs>
     <LeaveGuard />
+    <EntryGate />
     </>
   );
 }

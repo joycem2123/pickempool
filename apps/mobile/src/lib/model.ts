@@ -1,4 +1,4 @@
-import type { Game, LeagueRules, LockedLine, Pick, Side } from '@pickpool/engine';
+import type { AutoPick, Game, LeagueRules, LockedLine, Pick, Side } from '@pickpool/engine';
 
 export type Role = 'commissioner' | 'co_commissioner' | 'member';
 
@@ -46,8 +46,18 @@ export interface JoinRequest {
 
 export interface Member {
   id: string;
+  /** Their name in this league (falls back to their profile name). */
   name: string;
   role: Role;
+  /** Their autopick choice (null until they finish joining). */
+  autoPick?: AutoPick | null;
+}
+
+/** Each member's autopick choice, for the scoring engine. */
+export function autoPicksOf(w: { members: Member[] }): Record<string, AutoPick> {
+  const out: Record<string, AutoPick> = {};
+  for (const m of w.members) if (m.autoPick) out[m.id] = m.autoPick;
+  return out;
 }
 
 export interface League {
@@ -64,6 +74,9 @@ export interface League {
   /** First week that counts for members; earlier weeks only feed team form and insights. */
   startWeek: number;
   endWeek: number;
+  /** Your name in this league and your autopick (null until you finish joining). */
+  myName: string | null;
+  myAutoPick: AutoPick | null;
   /** Commissioner closed the league to new members. */
   entriesLocked: boolean;
   /** Entries close when this week kicks off (null = open all season). */
@@ -146,6 +159,8 @@ export interface Api {
   submitPicks(leagueId: string, season: number, week: number, picks: Record<string, Side>, tiebreak: number | null): Promise<void>;
   createLeague(input: NewLeague): Promise<League>;
   joinLeague(codeOrToken: { code?: string; token?: string }): Promise<string>;
+  /** Set your name in a league and your autopick choice. */
+  setEntry(leagueId: string, name: string, autoPick: AutoPick): Promise<void>;
   updateLeague(leagueId: string, s: LeagueSettings): Promise<void>;
   deleteLeague(leagueId: string): Promise<void>;
   joinRequests(leagueId: string): Promise<JoinRequest[]>;

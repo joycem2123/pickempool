@@ -126,22 +126,12 @@ function Picksheet({ rules, set }: Part) {
         </Text>
       </Field>
 
-      <Toggle
-        label="Autopick"
-        help="If someone hasn't submitted, Sunday and Monday games are picked for them. A missed Thursday game is always a loss."
-        value={rules.missedPick !== 'loss'}
-        onChange={(on) => set({ missedPick: on ? 'favorite' : 'loss' })}>
-        {rules.missedPick !== 'loss' && (
-          <Segmented
-            value={rules.missedPick}
-            onChange={(missedPick) => set({ missedPick })}
-            options={[
-              { value: 'favorite', label: 'Pick the favorite' },
-              { value: 'home', label: 'Pick the home team' },
-            ]}
-          />
-        )}
-      </Toggle>
+      <Field label="Autopick">
+        <Text style={styles.help}>
+          Each player chooses their own autopick (favorite, underdog, home or away) when they join. It fills their Sunday and Monday games on a
+          week they forget. A missed Thursday game is always a loss.
+        </Text>
+      </Field>
     </>
   );
 }

@@ -2,7 +2,7 @@ import { teamForms, userStats, type LeagueWeek, type Slate } from '@pickpool/eng
 import { useMemo } from 'react';
 
 import { api, useLoad } from './api';
-import type { League, WeekData } from './model';
+import { autoPicksOf, type League, type WeekData } from './model';
 
 const toLeagueWeek = (w: WeekData): LeagueWeek => ({
   week: w.week,
@@ -11,6 +11,7 @@ const toLeagueWeek = (w: WeekData): LeagueWeek => ({
   picks: w.picks,
   memberIds: w.members.map((m) => m.id),
   tiebreak: w.tiebreak ?? undefined,
+  autoPicks: autoPicksOf(w),
 });
 
 /**

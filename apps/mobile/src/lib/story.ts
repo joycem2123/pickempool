@@ -8,7 +8,7 @@ import {
   type StoryInput,
 } from '@pickpool/engine';
 
-import type { LeagueStory, WeekData } from './model';
+import { autoPicksOf, type LeagueStory, type WeekData } from './model';
 
 /** The engine's story input from the app's week data. */
 export function storyInput(weeks: WeekData[], rules: LeagueRules): StoryInput {
@@ -24,6 +24,7 @@ export function storyInput(weeks: WeekData[], rules: LeagueRules): StoryInput {
       picks: w.picks,
       memberIds: w.members.map((m) => m.id),
       tiebreak: w.tiebreak ?? undefined,
+      autoPicks: autoPicksOf(w),
     })),
   };
 }

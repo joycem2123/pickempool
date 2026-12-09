@@ -57,7 +57,7 @@ export interface LeagueRules {
    * Autopick for a member who didn't submit picks: 'loss' = off (a missed game is a loss).
    * Only Sunday-onward games are ever auto-picked; a missed Thursday game is a loss.
    */
-  missedPick: 'loss' | 'favorite' | 'home';
+  missedPick: 'loss' | AutoPick;
   /** Weekly tiebreaker game (always the week's last game, Monday night): closest total. */
   tiebreaker: 'closest' | 'closest-without-going-over';
   /** Straight-up leagues: show the spread on the picksheet, for information only. */
@@ -71,6 +71,9 @@ export interface LeagueRules {
   /** Drop each member's lowest-scoring week(s) from the season total. 0 = off. */
   dropWorst: number;
 }
+
+/** What a member is auto-picked on a game they missed (each member chooses when joining). */
+export type AutoPick = 'favorite' | 'underdog' | 'home' | 'away';
 
 /** Weekly ties: total points on the tiebreaker game, wins, the tiebreaker game's pick, fewest auto picks. */
 export type WeeklyTiebreaker = 'tiebreak_total' | 'wins' | 'tiebreak_pick' | 'fewest_autopicks';

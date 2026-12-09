@@ -325,6 +325,7 @@ export interface LeagueWeek extends Slate {
   memberIds: string[];
   picks: Pick[];
   tiebreak?: WeekInput['tiebreak'];
+  autoPicks?: WeekInput['autoPicks'];
 }
 
 export interface Badge {
@@ -405,7 +406,7 @@ export function userStats(userId: string, weeks: LeagueWeek[], rules: LeagueRule
   const ordered = [...weeks].sort((a, b) => a.week - b.week);
 
   for (const wk of ordered) {
-    const rows = weeklyStandings({ memberIds: wk.memberIds, games: wk.games, lines: wk.lines, picks: wk.picks, rules, tiebreak: wk.tiebreak });
+    const rows = weeklyStandings({ memberIds: wk.memberIds, games: wk.games, lines: wk.lines, picks: wk.picks, rules, tiebreak: wk.tiebreak, autoPicks: wk.autoPicks });
     const mine = rows.find((r) => r.userId === userId);
     const finals = wk.games.filter((g) => g.status === 'final');
     if (!mine || !finals.length) continue;

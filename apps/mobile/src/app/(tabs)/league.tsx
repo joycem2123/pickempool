@@ -7,6 +7,7 @@ import { rulesSummary } from '@/lib/rules';
 import { useLeagues } from '@/lib/useLeague';
 import { Body, Button, Card, Display, Icon, Label, Row, Screen, SectionTitle, Spacer, Tap } from '@/ui/kit';
 import { LeagueSelect } from '@/ui/LeagueSelect';
+import { YourEntry } from '@/ui/YourEntry';
 import { C, F, R, S, alpha, themed } from '@/ui/theme';
 
 export default function LeagueTab() {
@@ -60,6 +61,8 @@ export default function LeagueTab() {
           <Button small kind="secondary" label="Unfollow league" onPress={() => api.followLeague(current.id, false).then(() => router.replace('/'))} />
         </Card>
       )}
+
+      {!follower && <YourEntry league={current} />}
 
       {!follower && (
         <Card style={{ gap: S.md }}>

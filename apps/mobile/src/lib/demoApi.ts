@@ -70,6 +70,8 @@ const leagues: League[] = [
     endWeek: 18,
     entriesLocked: false,
     entriesCloseWeek: null,
+    myName: 'Jordan',
+    myAutoPick: 'favorite',
   },
   {
     id: 'family',
@@ -85,6 +87,8 @@ const leagues: League[] = [
     endWeek: 18,
     entriesLocked: false,
     entriesCloseWeek: null,
+    myName: 'Jordan',
+    myAutoPick: 'favorite',
   },
 ];
 
@@ -330,12 +334,18 @@ export const demoApi: Api = {
       endWeek: 18,
       entriesLocked: false,
       entriesCloseWeek: null,
+      myName: null,
+      myAutoPick: null,
     };
     leagues.push(l);
     return l;
   },
   async joinLeague() {
     return 'office';
+  },
+  async setEntry(leagueId, name, autoPick) {
+    const l = leagues.find((x) => x.id === leagueId);
+    if (l) Object.assign(l, { myName: name.trim(), myAutoPick: autoPick });
   },
   async updateLeague(leagueId, st) {
     const l = leagues.find((x) => x.id === leagueId);

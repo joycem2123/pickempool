@@ -7,7 +7,7 @@ import type { Api, DuesRow, LeagueStory, Invite, JoinRequest, League, Member, Pe
 
 type Row = Record<string, any>;
 
-const leagueFromRow = (l: Row, myRole: League['myRole']): League => ({
+const leagueFromRow = (l: Row, myRole: League['myRole'], me?: Row): League => ({
   id: l.id,
   name: l.name,
   inviteCode: l.invite_code,
@@ -20,6 +20,8 @@ const leagueFromRow = (l: Row, myRole: League['myRole']): League => ({
   startWeek: l.start_week ?? 1,
   endWeek: l.end_week ?? 18,
   entriesLocked: l.entries_locked ?? false,
+  myName: me?.display_name ?? null,
+  myAutoPick: me?.autopick ?? null,
   entriesCloseWeek: l.entries_close_week ?? null,
 });
 
@@ -83,8 +85,13 @@ export function makeSupabaseApi(url: string, anonKey: string): Api {
   };
 
   async function membersOf(leagueId: string): Promise<Member[]> {
-    const rows = must(await sb.from('league_members').select('user_id, role, profiles(display_name)').eq('league_id', leagueId));
-    return rows.map((r: Row) => ({ id: r.user_id, role: r.role as Role, name: r.profiles?.display_name ?? 'Player' }));
+    const rows = must(await sb.from('league_members').select('user_id, role, display_name, autopick, profiles(display_name)').eq('league_id', leagueId));
+    return rows.map((r: Row) => ({
+      id: r.user_id,
+      role: r.role as Role,
+      name: r.display_name ?? r.profiles?.display_name ?? 'Player',
+      autoPick: r.autopick ?? null,
+    }));
   }
 
   // A league's season never changes; remember it so loading a week starts straight away.
@@ -174,11 +181,11 @@ export function makeSupabaseApi(url: string, anonKey: string): Api {
     async leagues() {
       const me = await uid();
       const [rows, follows] = await Promise.all([
-        sb.from('league_members').select('role, leagues(*, league_members(count))').eq('user_id', me).then(must),
+        sb.from('league_members').select('role, display_name, autopick, leagues(*, league_members(count))').eq('user_id', me).then(must),
         sb.from('league_follows').select('leagues(*, league_members(count))').eq('user_id', me).then(must),
       ]);
       return [
-        ...rows.map((r: Row) => leagueFromRow(r.leagues, r.role)),
+        ...rows.map((r: Row) => leagueFromRow(r.leagues, r.role, r)),
         ...follows.filter((f: Row) => f.leagues).map((f: Row) => leagueFromRow(f.leagues, 'follower')),
       ];
     },
@@ -269,6 +276,10 @@ export function makeSupabaseApi(url: string, anonKey: string): Api {
     },
     async joinLeague({ code, token }) {
       return must(await sb.rpc('join_league', { code: code ?? null, invite_token: token ?? null })) as string;
+    },
+    async setEntry(leagueId, name, autoPick) {
+      const { error } = await sb.rpc('set_entry', { l: leagueId, name: name.trim(), pick: autoPick });
+      if (error) throw new Error(/league_members_name_idx|duplicate/i.test(error.message) ? 'Someone in this league already uses that name' : error.message);
     },
     async updateLeague(leagueId, st) {
       must(

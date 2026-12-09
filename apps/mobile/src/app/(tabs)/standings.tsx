@@ -16,7 +16,7 @@ import { useMemo, useState } from 'react';
 import { ScrollView, Text, View } from 'react-native';
 
 import { api, useLoad } from '@/lib/api';
-import type { LeagueStory, WeekData } from '@/lib/model';
+import { autoPicksOf, type LeagueStory, type WeekData } from '@/lib/model';
 import { localStory } from '@/lib/story';
 import { useLeagues } from '@/lib/useLeague';
 import { Ring, visibleTeamColor } from '@/ui/charts';
@@ -29,7 +29,15 @@ import { WeekPicker } from '@/ui/WeekPicker';
 type Tab = 'weekly' | 'season' | 'picks' | 'whatif';
 
 const weekRows = (w: WeekData, rules: LeagueRules) =>
-  weeklyStandings({ memberIds: w.members.map((m) => m.id), games: w.games, lines: w.lines, picks: w.picks, rules, tiebreak: w.tiebreak ?? undefined });
+  weeklyStandings({
+    memberIds: w.members.map((m) => m.id),
+    games: w.games,
+    lines: w.lines,
+    picks: w.picks,
+    rules,
+    tiebreak: w.tiebreak ?? undefined,
+    autoPicks: autoPicksOf(w),
+  });
 
 export default function Standings() {
   const { current } = useLeagues();
@@ -299,7 +307,7 @@ function Season({
 function WhatIf({ data, rules, myId }: { data: WeekData; rules: LeagueRules; myId?: string }) {
   const [scenario, setScenario] = useState<Record<string, Side>>({});
   const open = data.games.filter((g) => g.status !== 'final');
-  const input = { memberIds: data.members.map((m) => m.id), games: data.games, lines: data.lines, picks: data.picks, rules };
+  const input = { memberIds: data.members.map((m) => m.id), games: data.games, lines: data.lines, picks: data.picks, rules, autoPicks: autoPicksOf(data) };
   const result = useMemo(() => whatIf(input, scenario), [data, scenario]); // eslint-disable-line react-hooks/exhaustive-deps
   const nowRows = useMemo(() => weeklyStandings(input), [data]); // eslint-disable-line react-hooks/exhaustive-deps
   const me = result.standings.find((r) => r.userId === myId);
