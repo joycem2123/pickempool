@@ -29,10 +29,10 @@ Same stack as Clutch Up: Expo (iPhone + web from one codebase), Supabase, a test
 
 ## Live project
 
-- Supabase project `pickpool` (ref `argabjnaqchicujslodq`, US East) in the MJ Team organization. Migrations, Edge Functions, function secrets, Vault secrets and the three schedules are in place.
-- Sign-up doesn't wait for an email confirmation (turn "Confirm email" back on under Authentication once a custom SMTP sender is set up).
-- The app's Supabase URL and anon key are EAS environment variables (`preview`, `production`). For a local build run `eas env:pull --environment production`, which writes `.env.local`.
-- Still to add as function secrets (Supabase → Edge Functions → Secrets): `ODDS_API_KEY`, and later `RESEND_API_KEY` with `INVITE_FROM` on a verified domain.
+- Development runs on a **free** Supabase organization ("PickPool Dev"); move to a paid plan only at launch.
+- Until that project is connected the published app runs on demo data.
+- When connected: sign-up skips email confirmation (turn it back on once a custom SMTP sender is set up), and the Supabase URL and anon key go in EAS environment variables (`preview`, `production`); for a local build run `eas env:pull --environment production`.
+- Function secrets to add by hand (Supabase → Edge Functions → Secrets): `ODDS_API_KEY`, later `RESEND_API_KEY` with `INVITE_FROM` on a verified domain.
 
 ## Setup
 
