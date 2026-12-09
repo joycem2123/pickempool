@@ -20,9 +20,10 @@ import { api, useLoad } from '@/lib/api';
 import { autoPicksOf, type LeagueStory, type WeekData } from '@/lib/model';
 import { localStory } from '@/lib/story';
 import { useLeagues } from '@/lib/useLeague';
-import { Ring, visibleTeamColor } from '@/ui/charts';
+import { ordinal, Ring, visibleTeamColor } from '@/ui/charts';
 import { now } from '@/lib/clock';
 import { Avatar, Body, Button, Card, Display, Empty, Icon, Label, Loading, Num, Row, Screen, Segmented, Spacer, Tap, TeamBadge } from '@/ui/kit';
+import { useWide } from '@/ui/layout';
 import { C, F, R, S, alpha, themed } from '@/ui/theme';
 import { StoryCard } from '@/ui/StoryCard';
 import { WeekPicker } from '@/ui/WeekPicker';
@@ -44,6 +45,7 @@ export default function Standings() {
   const { current } = useLeagues();
   const me = useLoad(() => api.me(), [], 'me');
   const [tab, setTab] = useState<Tab>('weekly');
+  const desktop = useWide();
   const [weekNo, setWeekNo] = useState<number | undefined>();
   const [thisWeek, setThisWeek] = useState<number>();
   const weeks = useLoad(() => (current ? api.weeks(current.id) : Promise.resolve([])), [current?.id], 'weeks');
@@ -87,7 +89,7 @@ export default function Standings() {
   const showWeek = tab !== 'season';
 
   return (
-    <Screen wide={tab === 'picks'}>
+    <Screen wide={desktop || tab === 'picks'}>
       <View style={{ gap: 4 }}>
         <Label>
           {current.name} · {current.rules.mode === 'ats' ? 'Against the spread' : 'Straight-up'}
@@ -106,7 +108,9 @@ export default function Standings() {
       />
       {showWeek && <WeekPicker weeks={weeks.data ?? []} value={week.data?.week ?? weekNo} current={thisWeek} onChange={setWeekNo} />}
       {showWeek && !week.data && (week.loading ? <Loading /> : <Empty icon="trophy" title="No standings yet" body="Standings fill in once the first games of the week kick off." />)}
-      {tab === 'weekly' && week.data && <Weekly data={week.data} rules={current.rules} myId={me.data?.id} story={weekStory.story} storyLoading={weekStory.loading} />}
+      {tab === 'weekly' && week.data && (
+        <Weekly data={week.data} rules={current.rules} myId={me.data?.id} story={weekStory.story} storyLoading={weekStory.loading} desktop={desktop} />
+      )}
       {tab === 'season' &&
         (season.loading ? <Loading /> : <Season
             weeks={counted}
@@ -115,6 +119,8 @@ export default function Standings() {
             myId={me.data?.id}
             story={seasonStoryShown}
             storyLoading={seasonStory.loading}
+            rules={current.rules}
+            desktop={desktop}
           />)}
       {tab === 'picks' && week.data && <AllPicks data={week.data} rules={current.rules} myId={me.data?.id} season={seasonRows.rows} />}
       {tab === 'whatif' && week.data && <WhatIf data={week.data} rules={current.rules} myId={me.data?.id} seasonWeeks={counted} />}
@@ -186,14 +192,21 @@ function Weekly({
   myId,
   story,
   storyLoading,
+  desktop,
 }: {
   data: WeekData;
   rules: LeagueRules;
   myId?: string;
   story?: LeagueStory | null;
   storyLoading?: boolean;
+  /** Website layout: a full table with each player's picks */
+  desktop?: boolean;
 }) {
   const rows = weekRows(data, rules);
+  const clock = now();
+  const showPushes = !(rules.noPush || rules.mode === 'su');
+  const tbShown = (id: string) =>
+    data.tiebreak?.guesses[id] != null && (id === myId || data.games.find((g) => g.id === data.tiebreak!.gameId)?.status !== 'scheduled');
   const remaining = data.games.filter((g) => g.status !== 'final').length;
   // No leader to show until a game has been graded.
   const leader = data.games.some((g) => g.status === 'final') ? rows[0] : undefined;
@@ -213,6 +226,34 @@ function Weekly({
         </Card>
       )}
       <StoryCard title={remaining ? `Week ${data.week} so far` : `Week ${data.week} in review`} story={story} loading={storyLoading} />
+      {desktop ? (
+        <DeskTable
+          columns={[showPushes ? 'W-L-P' : 'W-L', 'Pts', 'TB']}
+          stripLabel="Picks this week"
+          stripHead={data.games.map((g) => teamCode(g.awayTeam) + ' ' + teamCode(g.homeTeam))}
+          rows={rows.map((r) => ({
+            userId: r.userId,
+            rank: r.rankLabel,
+            name: nameOf(data, r.userId),
+            me: r.userId === myId,
+            autoPicks: r.autoPicks,
+            cells: [`${r.wins}-${r.losses}${showPushes ? `-${r.pushes}` : ''}`, String(r.points), tbShown(r.userId) ? String(data.tiebreak!.guesses[r.userId]) : '–'],
+            strip: data.games.map((g, i) => {
+              const pk = r.picks[i]!;
+              const visible = r.userId === myId || isPickPublic(g, data.games, clock);
+              const made = data.picks.some((x) => x.userId === r.userId && x.gameId === g.id);
+              if (!visible) return <Block key={g.id} tone="hidden" />;
+              if (!pk.side || !(made || pk.autoPicked)) return <Block key={g.id} tone="empty" />;
+              return (
+                <Block key={g.id} tone={pk.result} faded={pk.autoPicked}>
+                  <TeamBadge team={pk.side === 'home' ? g.homeTeam : g.awayTeam} size={20} />
+                </Block>
+              );
+            }),
+          }))}
+        />
+      ) : (
+        <>
       <Row>
         <Label>Player</Label>
         <Spacer />
@@ -233,6 +274,8 @@ function Weekly({
           }`}
         />
       ))}
+        </>
+      )}
       {rows.some((r) => r.autoPicks) && (
         <Row gap={6}>
           <Icon name="robot" size={12} color={C.dim} />
@@ -250,6 +293,8 @@ function Season({
   myId,
   story,
   storyLoading,
+  rules,
+  desktop,
 }: {
   weeks: WeekData[];
   rows: SeasonRow[];
@@ -257,8 +302,19 @@ function Season({
   myId?: string;
   story?: LeagueStory | null;
   storyLoading?: boolean;
+  rules: LeagueRules;
+  /** Website layout: a full table with each player's finish every week */
+  desktop?: boolean;
 }) {
   const first = weeks[weeks.length - 1];
+  // Each player's finishing place in every finished week.
+  const finishes = useMemo(
+    () =>
+      weeks
+        .filter((w) => w.games.length > 0 && w.games.every((g) => g.status === 'final'))
+        .map((w) => ({ week: w.week, ranks: new Map(weekRows(w, rules).map((r) => [r.userId, r.rank])) })),
+    [weeks, rules],
+  );
   if (!first) return <Body>No completed weeks yet.</Body>;
   const rankBefore = new Map(before.map((r) => [r.userId, r.rank]));
   const podium = rows.slice(0, 3);
@@ -282,6 +338,31 @@ function Season({
         )}
       </View>
       <StoryCard title={story ? `Season so far · through Week ${story.week}` : 'Season so far'} story={story} loading={storyLoading} />
+      {desktop ? (
+        <DeskTable
+          columns={['W-L', 'Wks won', 'Back', 'Pts']}
+          stripLabel="Finish each week"
+          stripHead={finishes.map((f) => `Wk ${f.week}`)}
+          rows={rows.map((r) => ({
+            userId: r.userId,
+            rank: r.rankLabel,
+            change: rankBefore.has(r.userId) ? rankBefore.get(r.userId)! - r.rank : 0,
+            name: nameOf(first, r.userId),
+            me: r.userId === myId,
+            autoPicks: r.autoPicks,
+            cells: [`${r.wins}-${r.losses}`, String(r.weeksWon), r.back ? `-${r.back}` : '—', String(r.points)],
+            strip: finishes.map((f) => {
+              const place = f.ranks.get(r.userId);
+              return (
+                <Block key={f.week} tone={place === 1 ? 'gold' : place != null && place <= 3 ? 'win' : 'neutral'} faded={r.dropped.includes(f.week)}>
+                  <Text style={[styles.blockText, place === 1 && { color: C.gold }]}>{place != null ? ordinal(place) : '–'}</Text>
+                </Block>
+              );
+            }),
+          }))}
+        />
+      ) : (
+        <>
       <Row>
         <Label>Player · weeks won</Label>
         <Spacer />
@@ -300,6 +381,8 @@ function Season({
           right={<Text style={styles.back}>{r.back ? `-${r.back}` : '—'}</Text>}
         />
       ))}
+        </>
+      )}
       <Body style={{ fontSize: 12, color: C.dim }}>Through week {weeks[weeks.length - 1]!.week}. This week counts once every game is final.</Body>
     </>
   );
@@ -435,6 +518,103 @@ function WhatIf({ data, rules, myId, seasonWeeks }: { data: WeekData; rules: Lea
 
 // ---------------------------------------------------------------- all picks grid
 
+type BlockTone = 'win' | 'loss' | 'push' | 'pending' | 'hidden' | 'empty' | 'gold' | 'neutral';
+
+/** One small square in a standings row: a pick (green won, red lost) or a weekly finish. */
+function Block({ tone, faded, children }: { tone: BlockTone; faded?: boolean; children?: React.ReactNode }) {
+  const bg = {
+    win: C.winSoft,
+    loss: C.lossSoft,
+    push: alpha(C.sub, 0.15),
+    pending: C.card,
+    hidden: 'transparent',
+    empty: 'transparent',
+    gold: C.goldSoft,
+    neutral: C.bgRaised,
+  }[tone];
+  const border = tone === 'pending' ? C.line : tone === 'gold' ? alpha(C.gold, 0.5) : 'transparent';
+  return (
+    <View style={[styles.block, { backgroundColor: bg, borderColor: border }, faded && { opacity: 0.5 }]}>
+      {tone === 'hidden' ? <Icon name="lock" size={11} color={C.line} /> : tone === 'empty' ? <Text style={styles.blockText}>–</Text> : children}
+    </View>
+  );
+}
+
+const COL_W = 70;
+
+/** The website's standings table: rank, player, a few numbers, then a strip of blocks. */
+function DeskTable({
+  columns,
+  stripLabel,
+  stripHead,
+  rows,
+}: {
+  columns: string[];
+  stripLabel: string;
+  stripHead: string[];
+  rows: { userId: string; rank: string; change?: number; name: string; me: boolean; autoPicks: number; cells: string[]; strip: React.ReactNode[] }[];
+}) {
+  const ptsCol = columns.indexOf('Pts');
+  return (
+    <View style={styles.table}>
+      <View style={[styles.tRow, styles.tHead]}>
+        <Text style={[styles.th, { width: 44 }]}>#</Text>
+        <Text style={[styles.th, styles.tName]}>Player</Text>
+        {columns.map((c) => (
+          <Text key={c} style={[styles.th, { width: COL_W, textAlign: 'right' }]}>
+            {c}
+          </Text>
+        ))}
+        <View style={styles.strip}>
+          {stripHead.length ? (
+            stripHead.map((h) => (
+              <Text key={h} style={[styles.th, styles.stripHead]} numberOfLines={2}>
+                {h}
+              </Text>
+            ))
+          ) : (
+            <Text style={styles.th}>{stripLabel}</Text>
+          )}
+        </View>
+      </View>
+      {rows.map((r) => (
+        <View key={r.userId} style={[styles.tRow, r.me && { backgroundColor: alpha(C.accent, 0.07) }]}>
+          <View style={{ width: 44 }}>
+            <Num size={18} color={r.rank.replace('T', '') === '1' ? C.gold : C.sub}>
+              {r.rank}
+            </Num>
+            {r.change != null && r.change !== 0 && (
+              <Row gap={1}>
+                <Icon name={r.change > 0 ? 'arrowUp' : 'arrowDown'} size={9} color={r.change > 0 ? C.win : C.loss} />
+                <Text style={{ fontFamily: F.bold, fontSize: 9, color: r.change > 0 ? C.win : C.loss }}>{Math.abs(r.change)}</Text>
+              </Row>
+            )}
+          </View>
+          <View style={[styles.tName, { flexDirection: 'row', alignItems: 'center', gap: S.sm }]}>
+            <Avatar name={r.name} size={30} ring={r.me ? C.accent : undefined} />
+            <Text style={[styles.name, { flexShrink: 1 }]} numberOfLines={1}>
+              {r.name}
+              {r.me ? <Text style={{ color: C.accent }}> · You</Text> : null}
+            </Text>
+            {!!r.autoPicks && (
+              <View style={styles.auto} accessibilityLabel={`${r.autoPicks} auto picks`}>
+                <Icon name="robot" size={11} color={C.sub} />
+                <Text style={styles.autoText}>{r.autoPicks}</Text>
+              </View>
+            )}
+          </View>
+          {r.cells.map((c, i) => (
+            <Text key={columns[i]} style={[styles.td, { width: COL_W }, i === ptsCol && styles.tdPts]}>
+              {c}
+            </Text>
+          ))}
+          <View style={styles.strip}>{r.strip}</View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 const CELL = 40;
 const NAME_W = 128;
 
@@ -567,6 +747,17 @@ function Legend({ color, label }: { color: string; label: string }) {
 }
 
 const styles = themed(() => ({
+  table: { backgroundColor: C.card, borderRadius: R.lg, borderWidth: 1, borderColor: C.lineSoft, overflow: 'hidden' },
+  tRow: { flexDirection: 'row', alignItems: 'center', gap: S.md, paddingHorizontal: S.lg, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: C.lineSoft },
+  tHead: { paddingVertical: S.sm, backgroundColor: C.bgRaised },
+  th: { fontFamily: F.semi, fontSize: 11, letterSpacing: 0.6, textTransform: 'uppercase', color: C.dim },
+  tName: { width: 230 },
+  td: { fontFamily: F.semi, fontSize: 15, color: C.sub, textAlign: 'right' },
+  tdPts: { fontFamily: F.displayHeavy, fontSize: 22, color: C.text },
+  strip: { flex: 1, flexDirection: 'row', gap: 4, marginLeft: S.md, justifyContent: 'flex-start' },
+  stripHead: { flex: 1, maxWidth: 40, minWidth: 26, fontSize: 9, letterSpacing: 0, textAlign: 'center' },
+  block: { flex: 1, maxWidth: 40, minWidth: 26, height: 34, borderRadius: 7, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  blockText: { fontFamily: F.bold, fontSize: 11, color: C.sub },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
