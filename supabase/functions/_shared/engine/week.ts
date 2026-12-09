@@ -48,14 +48,47 @@ export function lineLockTime(firstKickoff: Date): Date {
   }
 }
 
+/** Day of the week (0 = Sunday) of an instant, in Eastern time. */
+export function easternWeekday(iso: string): number {
+  const at = new Date(iso);
+  return new Date(at.getTime() + tzOffsetMinutes(at, LOCK_TIMEZONE) * 60000).getUTCDay();
+}
+
+/**
+ * The week's main slate starts at its first Sunday kickoff (ET). Games before it (Thursday,
+ * Friday, Saturday) are "early": they lock at their own kickoff and are never auto-picked.
+ * A week with no Sunday game has no early games.
+ */
+export function mainSlateStart(weekGames: Game[]): number | null {
+  const sunday = weekGames.filter((g) => easternWeekday(g.kickoff) === 0).map((g) => Date.parse(g.kickoff));
+  return sunday.length ? Math.min(...sunday) : null;
+}
+
+export function isEarlyGame(game: Game, weekGames: Game[]): boolean {
+  const start = mainSlateStart(weekGames);
+  return start != null && Date.parse(game.kickoff) < start;
+}
+
+/** The weekly tiebreaker game: the week's last kickoff (Monday night). */
+export function tiebreakGame(weekGames: Game[]): Game | undefined {
+  return [...weekGames].sort((a, b) => Date.parse(a.kickoff) - Date.parse(b.kickoff) || a.id.localeCompare(b.id)).at(-1);
+}
+
+/** When picks on a game lock under the league's pick deadline. */
+export function pickLockTime(game: Game, weekGames: Game[], rules: Pick<LeagueRules, 'pickLock'>): number {
+  const own = Date.parse(game.kickoff);
+  if (rules.pickLock === 'first-game') return Math.min(...weekGames.map((g) => Date.parse(g.kickoff)));
+  if (rules.pickLock === 'sunday') {
+    const start = mainSlateStart(weekGames);
+    return start != null && own >= start ? start : own;
+  }
+  return own;
+}
+
 /** Whether a member can still change their pick on a game. */
 export function isPickLocked(game: Game, weekGames: Game[], rules: Pick<LeagueRules, 'pickLock'>, now: Date): boolean {
   if (game.status !== 'scheduled') return true;
-  const lockAt =
-    rules.pickLock === 'first-game'
-      ? Math.min(...weekGames.map((g) => Date.parse(g.kickoff)))
-      : Date.parse(game.kickoff);
-  return now.getTime() >= lockAt;
+  return now.getTime() >= pickLockTime(game, weekGames, rules);
 }
 
 // ---- The Odds API (v4) ----------------------------------------------------------------

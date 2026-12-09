@@ -128,4 +128,43 @@ ok('invite link joins the league and updates the invite');
 await fails(as(A, `update locked_lines set home_spread = 10 where game_id = 'later' returning *`).then((r) => { if (!r.rows.length) throw new Error('blocked'); }), 'edit lines');
 ok('users cannot change locked lines');
 
+// Usernames: unique (case-insensitive), checked before sign-up
+assert.equal((await db.query(`select username_available('Dana') a`)).rows[0].a, false);
+assert.equal((await db.query(`select username_available('newperson') a`)).rows[0].a, true);
+await db.exec(`insert into auth.users (id, email, raw_user_meta_data) values ('00000000-0000-0000-0000-00000000000e', 'sam@example.com', '{"first_name":"Sam","last_name":"Ortiz","username":"samo"}')`);
+assert.deepEqual((await db.query(`select display_name, username from profiles where id = '00000000-0000-0000-0000-00000000000e'`)).rows[0], { display_name: 'Sam Ortiz', username: 'samo' });
+await fails(db.exec(`insert into auth.users (id, email, raw_user_meta_data) values ('00000000-0000-0000-0000-00000000000f', 'sam2@example.com', '{"username":"SAMO"}')`), 'duplicate username');
+ok('sign-up stores first and last name; usernames are unique');
+
+// Submitting picks is all or nothing: every open game, plus the tiebreaker while it's open
+await db.exec(`insert into games (id, season, week, home_team, away_team, kickoff) values ('mnf', 2026, 15, 'BUF', 'MIA', now() + interval '3 days')`);
+await fails(as(B, `select submit_picks($1, 2026, 15, '[{"game_id":"later","side":"home"}]', 44)`, [league.id]), 'partial submit');
+await fails(as(B, `select submit_picks($1, 2026, 15, '[{"game_id":"later","side":"home"},{"game_id":"mnf","side":"away"}]')`, [league.id]), 'no tiebreaker');
+await fails(as(B, `select submit_picks($1, 2026, 15, '[{"game_id":"started","side":"home"},{"game_id":"later","side":"home"},{"game_id":"mnf","side":"away"}]', 44)`, [league.id]), 'locked game');
+await as(B, `select submit_picks($1, 2026, 15, '[{"game_id":"later","side":"home"},{"game_id":"mnf","side":"away"}]', 44)`, [league.id]);
+assert.equal((await as(B, `select count(*)::int n from picks where user_id = '${B}'`)).rows[0].n, 2);
+assert.equal((await as(B, `select total from tiebreak_guesses where user_id = '${B}'`)).rows[0].total, 44);
+await fails(as(C, `select submit_picks($1, 2026, 15, '[{"game_id":"later","side":"home"},{"game_id":"mnf","side":"away"}]', 44)`, [league.id]), 'outsider submit');
+ok('picks are submitted all at once, open games only, members only');
+
+// Friends: C follows the league (read-only), asks to join; the commissioner approves
+assert.equal((await as(C, `select * from user_leagues('${A}')`)).rows[0].my_status, null);
+await as(C, `insert into league_follows (league_id, user_id) values ($1, '${C}')`, [league.id]);
+assert.equal((await as(C, 'select * from leagues')).rows.length, 1);
+assert.equal((await as(C, `select * from picks where game_id = 'later'`)).rows.length, 0);
+assert.equal((await as(C, `select * from picks where game_id = 'started'`)).rows.length, 1);
+await fails(as(C, `insert into picks (league_id, user_id, game_id, side) values ($1, '${C}', 'later', 'home')`, [league.id]), 'follower picks');
+await as(C, 'select request_join($1)', [league.id]);
+assert.equal((await as(C, `select * from user_leagues('${A}')`)).rows[0].my_status, 'requested');
+await fails(as(B, `select decide_join_request($1, '${C}', true)`, [league.id]), 'member approves');
+await as(A, `select decide_join_request($1, '${C}', true)`, [league.id]);
+assert.equal((await as(C, `select * from user_leagues('${A}')`)).rows[0].my_status, 'member');
+ok('follow a league read-only, request to join, commissioner approves');
+
+// Entries can be closed
+await as(A, `update leagues set entries_locked = true where id = $1`, [league.id]);
+await db.exec(`insert into auth.users (id, email) values ('00000000-0000-0000-0000-000000000010', 'late@example.com')`);
+await fails(as('00000000-0000-0000-0000-000000000010', 'select join_league($1)', [league.invite_code]), 'join closed league');
+ok('commissioner can close entries');
+
 console.log(`\nAll ${n} RLS checks passed`);

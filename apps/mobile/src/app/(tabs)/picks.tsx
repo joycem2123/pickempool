@@ -2,8 +2,10 @@ import {
   formatSpread,
   gameInsight,
   gradePick,
+  isEarlyGame,
   isPickLocked,
   leagueSpread,
+  pickLockTime,
   spreadFor,
   teamCode,
   teamInfo,
@@ -15,72 +17,160 @@ import {
   type Slate,
   type TeamForm,
 } from '@pickpool/engine';
-import { useEffect, useMemo, useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Platform, Text, TextInput, View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 
-import { api } from '@/lib/api';
+import { api, useLoad } from '@/lib/api';
 import { now } from '@/lib/clock';
 import { dayLabel, kickoffLabel, pct, record, timeLabel } from '@/lib/format';
 import { BOOKS, liveStatus } from '@/lib/games';
 import { useLeagues } from '@/lib/useLeague';
 import { useSeason } from '@/lib/useSeason';
-import { useApp } from '@/store/app';
-import { FormDots, Ring, SplitBar, visibleTeamColor } from '@/ui/charts';
-import { Body, Card, Empty, Chip, Display, Icon, Label, LiveDot, Loading, Num, Pills, Row, Screen, Spacer, Tap, TeamBadge, success, tick } from '@/ui/kit';
+import { useDraft } from '@/store/draft';
+import { FormDots, SplitBar, visibleTeamColor } from '@/ui/charts';
+import { Body, Button, Card, Empty, Chip, Icon, Label, LiveDot, Loading, Num, Pills, Row, Screen, Spacer, Tap, TeamBadge, success, tick } from '@/ui/kit';
 import { C, F, R, S, alpha, themed } from '@/ui/theme';
+import { WeekPicker } from '@/ui/WeekPicker';
 
 type Filter = 'all' | 'open' | 'live' | 'final';
 
 export default function Picks() {
   const { current } = useLeagues();
-  const { me, week: w, slates, loading, reloadWeek } = useSeason(current);
-  const pending = useApp((s) => (current ? s.pending[current.id] : undefined));
-  const queuePick = useApp((s) => s.queuePick);
-  const clearPick = useApp((s) => s.clearPick);
+  const [weekNo, setWeekNo] = useState<number | undefined>();
+  const { me, week: w, slates, loading, reloadWeek } = useSeason(current, weekNo);
+  const weeks = useLoad(() => (current ? api.weeks(current.id) : Promise.resolve([])), [current?.id]);
+  const [thisWeek, setThisWeek] = useState<number>();
   const [clock, setClock] = useState(now);
   const [filter, setFilter] = useState<Filter>('all');
-  const [guessDraft, setGuess] = useState<string | null>(null);
+  // Unsubmitted changes for one league and week, shown on top of what's saved.
+  // Once submitted they match what's saved, so nothing reads as changed (and nothing flickers).
+  const [edit, setEdit] = useState<{ key: string; picks: Record<string, Side>; guess: string | null }>({ key: '', picks: {}, guess: null });
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const request = useDraft((s) => s.request);
 
   useEffect(() => {
     const t = setInterval(() => setClock(now()), 30000);
     return () => clearInterval(t);
   }, []);
 
-  // Send picks saved while offline.
-  useEffect(() => {
-    if (!current || !pending) return;
-    for (const [gameId, side] of Object.entries(pending)) {
-      api.savePick(current.id, gameId, side).then(() => clearPick(current.id, gameId), () => {});
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [current?.id]);
+  // Remember which week is "this week" (what loads when no week is chosen).
+  if (weekNo == null && w && thisWeek !== w.week) setThisWeek(w.week);
+
+  const key = `${current?.id}:${w?.week}`;
+  const draft = useMemo(() => (edit.key === key ? edit.picks : {}), [edit, key]);
+  const guessDraft = edit.key === key ? edit.guess : null;
+  const discard = useCallback(() => {
+    setEdit({ key: '', picks: {}, guess: null });
+    setError(null);
+  }, []);
+
+  // Leaving the screen without submitting puts picks back to what was last submitted.
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        discard();
+        setNotice(null);
+      },
+      [discard],
+    ),
+  );
 
   const myId = me?.id;
-  const mine = useMemo(() => {
+  const saved = useMemo(() => {
     const m: Record<string, Side> = {};
     for (const p of w?.picks ?? []) if (p.userId === myId) m[p.gameId] = p.side;
-    return { ...m, ...pending };
-  }, [w, myId, pending]);
+    return m;
+  }, [w, myId]);
+  const mine = useMemo(() => ({ ...saved, ...draft }), [saved, draft]);
 
-
-  if (!current) return <Screen><Body>Join or create a league to make picks.</Body></Screen>;
-  if (!w) return <Screen>{loading ? <Loading label="Loading this week's games" /> : <Empty icon="calendar" title="No games yet" body="This week's NFL games appear here as soon as the schedule syncs. Lines lock Tuesday at 12:00 PM ET." />}</Screen>;
-
-  const rules = current.rules;
-  const ats = rules.mode === 'ats';
-  const savedGuess = w.tiebreak && myId ? w.tiebreak.guesses[myId] : undefined;
+  const rules = current?.rules;
+  const games = w?.games ?? [];
+  const isOpen = (g: Game) => !!rules && !isPickLocked(g, games, rules, clock);
+  const openGames = games.filter(isOpen);
+  const tbGame = w?.tiebreak ? games.find((g) => g.id === w.tiebreak!.gameId) : undefined;
+  const tbOpen = !!tbGame && isOpen(tbGame);
+  const savedGuess = w?.tiebreak && myId ? w.tiebreak.guesses[myId] : undefined;
   const guess = guessDraft ?? (savedGuess != null ? String(savedGuess) : '');
-  const picked = w.games.filter((g) => mine[g.id]).length;
-  const isOpen = (g: Game) => !isPickLocked(g, w.games, rules, clock);
-  const counts = {
-    open: w.games.filter((g) => isOpen(g)).length,
-    live: w.games.filter((g) => g.status === 'live').length,
-    final: w.games.filter((g) => g.status === 'final').length,
-  };
-  const shown = w.games.filter((g) =>
-    filter === 'all' ? true : filter === 'open' ? isOpen(g) : filter === 'live' ? g.status === 'live' : g.status === 'final',
+  const awaitingLines = rules?.mode === 'ats' && openGames.some((g) => !w?.lines.some((l) => l.gameId === g.id));
+
+  const dirty = Object.entries(draft).some(([id, s]) => saved[id] !== s) || (guessDraft != null && guessDraft !== (savedGuess != null ? String(savedGuess) : ''));
+  const complete = !awaitingLines && openGames.every((g) => mine[g.id]) && (!tbOpen || guess !== '');
+  const isSubmitted = openGames.every((g) => saved[g.id]) && (!tbOpen || savedGuess != null);
+
+  const submit = useCallback(async () => {
+    if (!current || !w || !complete) return false;
+    setBusy(true);
+    setError(null);
+    try {
+      const picks: Record<string, Side> = {};
+      for (const g of openGames) picks[g.id] = mine[g.id]!;
+      await api.submitPicks(current.id, w.season, w.week, picks, tbOpen ? Number(guess) : null);
+      success();
+      setNotice('Picks submitted. You can change them until each game locks.');
+      reloadWeek();
+      return true;
+    } catch (e) {
+      setError((e as Error).message);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+    // openGames is derived from w/clock/rules, all listed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [current, w, complete, mine, tbOpen, guess, clock, reloadWeek]);
+
+  // Let tab presses and week changes ask before throwing changes away.
+  const setGuard = useDraft((s) => s.set);
+  useEffect(() => {
+    setGuard({ dirty, complete, submit, discard });
+  }, [dirty, complete, submit, discard, setGuard]);
+  useEffect(() => () => setGuard({ dirty: false, submit: null, discard: null }), [setGuard]);
+
+  // Web: warn before closing or reloading the tab with unsubmitted changes.
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !dirty) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
+
+  if (!current || !rules) return <Screen><Body>Join or create a league to make picks.</Body></Screen>;
+  const follower = current.myRole === 'follower';
+
+  const header = (
+    <View style={{ gap: 4 }}>
+      <Label>{current.name}</Label>
+      <Row>
+        <WeekPicker big weeks={weeks.data ?? []} value={w?.week ?? weekNo} current={thisWeek} onChange={(n) => request(() => setWeekNo(n))} />
+        <Spacer />
+        {w && !follower && <StatusPill open={openGames.length > 0} submitted={isSubmitted} dirty={dirty} picked={games.some((g) => saved[g.id])} />}
+      </Row>
+    </View>
   );
+
+  if (!w)
+    return (
+      <Screen>
+        {header}
+        {loading ? <Loading label="Loading games" /> : <Empty icon="calendar" title="No games yet" body="This week's NFL games appear here as soon as the schedule syncs. Lines lock Tuesday at 12:00 PM ET." />}
+      </Screen>
+    );
+
+  const ats = rules.mode === 'ats';
+  const nextLock = openGames.map((g) => pickLockTime(g, games, rules)).sort((a, b) => a - b)[0];
+  const counts = {
+    open: openGames.length,
+    live: games.filter((g) => g.status === 'live').length,
+    final: games.filter((g) => g.status === 'final').length,
+  };
+  const shown = games.filter((g) => (filter === 'all' ? true : filter === 'open' ? isOpen(g) : filter === 'live' ? g.status === 'live' : g.status === 'final'));
   const groups: { label: string; games: Game[] }[] = [];
   for (const g of shown) {
     const label = `${dayLabel(g.kickoff)} · ${timeLabel(g.kickoff)}`;
@@ -88,79 +178,84 @@ export default function Picks() {
     if (last?.label === label) last.games.push(g);
     else groups.push({ label, games: [g] });
   }
-  const wins = w.games.reduce((n, g) => {
-    const side = mine[g.id];
-    if (!side) return n;
-    const r = gradePick(g, w.lines.find((l) => l.gameId === g.id), { userId: myId ?? '', gameId: g.id, side }, rules);
-    return n + (r.result === 'win' ? 1 : 0);
-  }, 0);
-  const losses = w.games.reduce((n, g) => {
-    const side = mine[g.id];
-    const r = gradePick(g, w.lines.find((l) => l.gameId === g.id), side ? { userId: myId ?? '', gameId: g.id, side } : undefined, rules);
-    return n + (r.result === 'loss' ? 1 : 0);
-  }, 0);
-
-  async function pick(g: Game, side: Side) {
-    if (!current) return;
-    if (mine[g.id] !== side) success();
-    queuePick(current.id, g.id, side);
-    try {
-      await api.savePick(current.id, g.id, side);
-      clearPick(current.id, g.id);
-    } catch {
-      // Stays queued and is sent next time (offline, or the server refused after a lock).
-    }
-    reloadWeek();
+  const tally = { win: 0, loss: 0, pending: 0 };
+  for (const g of games) {
+    const side = saved[g.id];
+    const r = gradePick(g, w.lines.find((l) => l.gameId === g.id), side ? { userId: myId ?? '', gameId: g.id, side } : undefined, rules, undefined, !isEarlyGame(g, games));
+    if (r.result === 'win') tally.win++;
+    else if (r.result === 'loss') tally.loss++;
+    else if (side && r.result === 'pending') tally.pending++;
   }
+
+  const submitBar =
+    openGames.length > 0 && !follower ? (
+      <SubmitBar
+        busy={busy}
+        dirty={dirty}
+        complete={complete}
+        submitted={isSubmitted}
+        awaitingLines={awaitingLines}
+        linesLockAt={w.linesLockAt}
+        tiebreak={tbOpen}
+        onSubmit={submit}
+        onDiscard={discard}
+      />
+    ) : null;
 
   return (
     <Screen>
-      <Row style={{ alignItems: 'flex-end' }}>
-        <View style={{ flex: 1, gap: 4 }}>
-          <Label>{current.name}</Label>
-          <Display size={40}>Week {w.week}</Display>
-          <Row gap={6}>
-            <Icon name="lock" size={12} color={C.dim} />
-            <Text style={styles.sub} numberOfLines={2}>
-              {ats ? `Lines locked ${kickoffLabel(w.linesLockedAt ?? w.linesLockAt)} ET` : 'Straight-up: pick the winner'}
-              {ats && rules.noPush ? ' · No pushes' : ''}
-            </Text>
-          </Row>
-        </View>
-        <Ring value={picked} total={w.games.length} size={70} stroke={7}>
-          <Num size={20}>
-            {picked}
-            <Text style={{ color: C.dim, fontSize: 14 }}>/{w.games.length}</Text>
-          </Num>
-        </Ring>
+      {header}
+      <Row gap={6}>
+        <Icon name="lock" size={12} color={C.dim} />
+        <Text style={styles.sub} numberOfLines={2}>
+          {ats ? `Lines locked ${kickoffLabel(w.linesLockedAt ?? w.linesLockAt)} ET` : 'Straight-up: pick the winner'}
+          {ats && rules.noPush ? ' · No pushes' : ''}
+          {nextLock ? ` · Next pick lock ${kickoffLabel(new Date(nextLock).toISOString())} ET` : ''}
+        </Text>
       </Row>
 
       <Row gap={S.sm}>
         <View style={[styles.tally, { backgroundColor: C.winSoft }]}>
           <Num size={20} color={C.win}>
-            {wins}
+            {tally.win}
           </Num>
           <Text style={[styles.tallyLabel, { color: C.win }]}>Won</Text>
         </View>
         <View style={[styles.tally, { backgroundColor: C.lossSoft }]}>
           <Num size={20} color={C.loss}>
-            {losses}
+            {tally.loss}
           </Num>
           <Text style={[styles.tallyLabel, { color: C.loss }]}>Lost</Text>
         </View>
         <View style={[styles.tally, { backgroundColor: C.accentSoft }]}>
           <Num size={20} color={C.accent}>
-            {w.games.length - picked}
+            {tally.pending}
           </Num>
-          <Text style={[styles.tallyLabel, { color: C.accent }]}>To pick</Text>
+          <Text style={[styles.tallyLabel, { color: C.accent }]}>To play</Text>
         </View>
       </Row>
+
+      {follower && (
+        <Card style={{ flexDirection: 'row', gap: S.sm, alignItems: 'center' }}>
+          <Icon name="eye" size={16} color={C.sub} />
+          <Text style={[styles.sub, { flex: 1 }]}>You follow this league. Members&apos; picks show here once each game locks.</Text>
+        </Card>
+      )}
+
+      {notice && !dirty && (
+        <Row gap={8} style={styles.notice}>
+          <Icon name="check" size={15} color={C.win} />
+          <Text style={[styles.sub, { color: C.win, flex: 1 }]}>{notice}</Text>
+        </Row>
+      )}
+      {error && <Text style={{ color: C.loss, fontFamily: F.medium }}>{error}</Text>}
+      {submitBar}
 
       <Pills
         value={filter}
         onChange={setFilter}
         options={[
-          { value: 'all', label: 'All games', count: w.games.length },
+          { value: 'all', label: 'All games', count: games.length },
           { value: 'open', label: 'Open', count: counts.open },
           { value: 'live', label: 'Live', count: counts.live },
           { value: 'final', label: 'Final', count: counts.final },
@@ -176,46 +271,124 @@ export default function Picks() {
               game={g}
               line={w.lines.find((l) => l.gameId === g.id)}
               rules={rules}
-              side={mine[g.id]}
+              side={follower ? undefined : mine[g.id]}
+              changed={!!draft[g.id] && draft[g.id] !== saved[g.id]}
               myId={myId}
-              locked={!isOpen(g)}
+              locked={!isOpen(g) || follower}
+              early={isEarlyGame(g, games)}
               slates={slates}
               leaguePicks={w.picks.filter((p) => p.userId !== myId)}
               memberCount={w.members.length}
-              onPick={(side) => pick(g, side)}
+              onPick={(side) => {
+                if (mine[g.id] !== side) tick();
+                setNotice(null);
+                setEdit((e) => (e.key === key ? { ...e, picks: { ...e.picks, [g.id]: side } } : { key, picks: { [g.id]: side }, guess: null }));
+              }}
             />
           ))}
         </View>
       ))}
       {!shown.length && <Body style={{ textAlign: 'center', paddingVertical: S.xl }}>No games here right now.</Body>}
 
-      {w.tiebreak && filter === 'all' && (
+      {w.tiebreak && tbGame && filter === 'all' && !follower && (
         <Card style={{ flexDirection: 'row', alignItems: 'center', gap: S.md }}>
           <View style={{ flex: 1, gap: 2 }}>
             <Label color={C.gold}>Tiebreaker</Label>
             <Text style={styles.cardTitle}>
-              Total points in{' '}
-              {(() => {
-                const g = w.games.find((x) => x.id === w.tiebreak!.gameId);
-                return g ? `${teamCode(g.awayTeam)} @ ${teamCode(g.homeTeam)}` : 'the last game';
-              })()}
+              Total points in {teamCode(tbGame.awayTeam)} @ {teamCode(tbGame.homeTeam)}
             </Text>
-            <Text style={styles.sub}>Closest guess wins a tied week.</Text>
+            <Text style={styles.sub}>The week&apos;s last game. Closest guess breaks a tie.</Text>
           </View>
           <TextInput
             accessibilityLabel="Tiebreaker total points"
             keyboardType="number-pad"
             value={guess}
-            onChangeText={(t) => setGuess(t.replace(/\D/g, '').slice(0, 3))}
-            onEndEditing={() => guess && api.saveTiebreak(current.id, w.season, w.week, Number(guess)).catch(() => {})}
-            onBlur={() => guess && api.saveTiebreak(current.id, w.season, w.week, Number(guess)).catch(() => {})}
-            style={styles.guess}
+            editable={tbOpen}
+            onChangeText={(t) => {
+              setNotice(null);
+              const v = t.replace(/\D/g, '').slice(0, 3);
+              setEdit((e) => (e.key === key ? { ...e, guess: v } : { key, picks: {}, guess: v }));
+            }}
+            style={[styles.guess, !tbOpen && { opacity: 0.5 }]}
             placeholder="--"
             placeholderTextColor={C.dim}
           />
         </Card>
       )}
+
+      {filter === 'all' && submitBar}
     </Screen>
+  );
+}
+
+function StatusPill({ open, submitted, dirty, picked }: { open: boolean; submitted: boolean; dirty: boolean; picked: boolean }) {
+  const [label, tone, icon] = !open
+    ? picked
+      ? (['Locked', C.sub, 'lock'] as const)
+      : (['Locked', C.dim, 'lock'] as const)
+    : dirty
+      ? (['Not submitted', C.gold, 'clock'] as const)
+      : submitted
+        ? (['Submitted', C.win, 'check'] as const)
+        : (['Not submitted', C.loss, 'clock'] as const);
+  return (
+    <View style={[styles.pill, { backgroundColor: alpha(tone, 0.12), borderColor: alpha(tone, 0.35) }]}>
+      <Icon name={icon} size={13} color={tone} />
+      <Text style={[styles.pillText, { color: tone }]}>{label}</Text>
+    </View>
+  );
+}
+
+function SubmitBar({
+  busy,
+  dirty,
+  complete,
+  submitted,
+  awaitingLines,
+  linesLockAt,
+  tiebreak,
+  onSubmit,
+  onDiscard,
+}: {
+  busy: boolean;
+  dirty: boolean;
+  complete: boolean;
+  submitted: boolean;
+  awaitingLines: boolean;
+  linesLockAt: string;
+  tiebreak: boolean;
+  onSubmit: () => void;
+  onDiscard: () => void;
+}) {
+  if (awaitingLines)
+    return (
+      <Card style={{ flexDirection: 'row', gap: S.sm, alignItems: 'center' }}>
+        <Icon name="clock" size={16} color={C.sub} />
+        <Text style={[styles.sub, { flex: 1 }]}>Picks open when lines lock {kickoffLabel(linesLockAt)} ET.</Text>
+      </Card>
+    );
+  if (submitted && !dirty)
+    return (
+      <Row gap={8} style={[styles.submitted]}>
+        <Icon name="check" size={16} color={C.win} />
+        <Text style={[styles.cardTitle, { color: C.win, flex: 1, fontSize: 14 }]}>Your picks are in</Text>
+        <Text style={styles.sub}>Change any game, then submit again</Text>
+      </Row>
+    );
+  return (
+    <View style={{ gap: 6 }}>
+      <Row gap={S.sm}>
+        <View style={{ flex: 1 }}>
+          <Button label={busy ? 'Submitting…' : 'Submit picks'} icon="check" disabled={!complete || busy || (!dirty && submitted)} onPress={onSubmit} />
+        </View>
+        {dirty && <Button label="Discard" kind="secondary" disabled={busy} onPress={onDiscard} />}
+      </Row>
+      {!complete && (
+        <Text style={[styles.sub, { textAlign: 'center' }]}>
+          Pick every game{tiebreak ? ' and enter the tiebreaker' : ''} to submit.
+        </Text>
+      )}
+    </View>
   );
 }
 
@@ -226,8 +399,10 @@ function GameCard({
   line,
   rules,
   side,
+  changed,
   myId,
   locked,
+  early,
   slates,
   leaguePicks,
   memberCount,
@@ -237,8 +412,10 @@ function GameCard({
   line: LockedLine | undefined;
   rules: LeagueRules;
   side: Side | undefined;
+  changed: boolean;
   myId?: string;
   locked: boolean;
+  early: boolean;
   slates: Slate[];
   leaguePicks: { userId: string; gameId: string; side: Side }[];
   memberCount: number;
@@ -249,12 +426,12 @@ function GameCard({
   const spread = line ? leagueSpread(line, rules) : null;
   const noLine = ats && !line;
   const insight = useMemo(() => gameInsight(g, line, slates, rules, leaguePicks), [g, line, slates, rules, leaguePicks]);
-  const graded = gradePick(g, line, side ? { userId: myId ?? '', gameId: g.id, side } : undefined, rules);
+  const graded = gradePick(g, line, side ? { userId: myId ?? '', gameId: g.id, side } : undefined, rules, undefined, !early);
   const live = g.status === 'live' && side ? liveStatus(g, side, line, rules) : null;
   const top = insight.facts[0];
 
   const border =
-    graded.result === 'win' ? alpha(C.win, 0.55) : graded.result === 'loss' ? alpha(C.loss, 0.45) : live ? alpha(live.state === 'ahead' ? C.win : C.loss, 0.4) : side ? alpha(C.accent, 0.3) : C.lineSoft;
+    graded.result === 'win' ? alpha(C.win, 0.55) : graded.result === 'loss' ? alpha(C.loss, 0.45) : live ? alpha(live.state === 'ahead' ? C.win : C.loss, 0.4) : changed ? alpha(C.gold, 0.7) : side ? alpha(C.accent, 0.3) : C.lineSoft;
 
   return (
     <View style={[styles.game, { borderColor: border }]}>
@@ -324,7 +501,7 @@ function GameCard({
               tone={live.state === 'ahead' ? 'win' : live.state === 'behind' ? 'loss' : 'push'}
             />
           ) : locked && !side ? (
-            <Chip label={rules.missedPick === 'loss' ? 'Missed · counts as a loss' : 'Missed · auto-picked'} tone="loss" />
+            <Chip label={rules.missedPick === 'loss' || early ? 'Missed · counts as a loss' : 'Missed · auto-picked'} tone="loss" />
           ) : null}
           {top && graded.result === 'pending' && !live && (
             <Row gap={6} style={{ flex: 1 }}>
@@ -555,6 +732,10 @@ const styles = themed(() => ({
   panelMeta: { fontFamily: F.medium, fontSize: 12, color: C.dim, flexShrink: 1 },
   factDot: { width: 6, height: 6, borderRadius: 3, marginTop: 6 },
   fact: { fontFamily: F.body, fontSize: 13, lineHeight: 19, color: C.text, flex: 1 },
+  pill: { flexDirection: 'row', alignItems: 'center', gap: 5, paddingVertical: 5, paddingHorizontal: 10, borderRadius: R.pill, borderWidth: 1 },
+  pillText: { fontFamily: F.semi, fontSize: 12 },
+  notice: { backgroundColor: C.winSoft, borderRadius: R.md, padding: S.md },
+  submitted: { backgroundColor: C.winSoft, borderRadius: R.md, padding: S.md, flexWrap: 'wrap' },
   guess: {
     width: 76,
     height: 52,

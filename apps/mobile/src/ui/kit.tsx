@@ -331,6 +331,15 @@ const ICONS = {
   sun: { ios: 'sun.max.fill', android: 'light_mode', web: 'light_mode' },
   moon: { ios: 'moon.fill', android: 'dark_mode', web: 'dark_mode' },
   phone: { ios: 'iphone', android: 'smartphone', web: 'smartphone' },
+  eye: { ios: 'eye.fill', android: 'visibility', web: 'visibility' },
+  search: { ios: 'magnifyingglass', android: 'search', web: 'search' },
+  person: { ios: 'person.fill', android: 'person', web: 'person' },
+  personAdd: { ios: 'person.badge.plus', android: 'person_add', web: 'person_add' },
+  trash: { ios: 'trash', android: 'delete', web: 'delete' },
+  robot: { ios: 'cpu', android: 'smart_toy', web: 'smart_toy' },
+  link: { ios: 'link', android: 'link', web: 'link' },
+  close: { ios: 'xmark', android: 'close', web: 'close' },
+  grid: { ios: 'square.grid.3x3', android: 'grid_on', web: 'grid_on' },
 } satisfies Record<string, SymbolName>;
 export type IconName = keyof typeof ICONS;
 

@@ -1,6 +1,6 @@
 // Commissioner sends invites: one individual email per person (never a group email).
 // POST { leagueId, note?, mode?: 'new' | 'remind' }  with the commissioner's sign-in token.
-import { admin, asUser, json } from '../_shared/supabase.ts';
+import { CORS, admin, asUser, json } from '../_shared/supabase.ts';
 
 const RESEND_BATCH = 'https://api.resend.com/emails/batch';
 const escape = (s: string) =>
@@ -22,6 +22,7 @@ function inviteEmail(opts: { firstName: string | null; commish: string; league: 
 }
 
 Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
   if (req.method !== 'POST') return json({ error: 'POST only' }, 405);
   const { leagueId, note, mode = 'new' } = await req.json();
 
@@ -41,6 +42,9 @@ Deno.serve(async (req) => {
   const { data: invites } = await q.limit(100);
   if (!league || !invites?.length) return json({ sent: 0 });
 
+  if (!Deno.env.get('RESEND_API_KEY')) {
+    return json({ error: "Email sending isn't set up yet. Share the invite link or code instead." }, 503);
+  }
   const appUrl = Deno.env.get('APP_URL')!; // e.g. https://pickpool.app/app
   const from = Deno.env.get('INVITE_FROM')!; // e.g. "PickPool <invites@mail.pickpool.app>"
   const subject = `${profile?.display_name ?? 'Your commissioner'} invited you to ${league.name}`;

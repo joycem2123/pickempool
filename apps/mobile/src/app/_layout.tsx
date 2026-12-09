@@ -61,6 +61,7 @@ export default function RootLayout() {
         <Stack.Screen name="commissioner" options={{ title: 'Commissioner centre' }} />
         <Stack.Screen name="team" options={{ title: 'Your team', presentation: 'modal' }} />
         <Stack.Screen name="settings" options={{ title: 'Settings' }} />
+        <Stack.Screen name="person/[id]" options={{ title: 'Profile' }} />
       </Stack>
     </ThemeProvider>
   );

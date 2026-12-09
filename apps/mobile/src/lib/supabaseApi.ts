@@ -3,7 +3,7 @@ import { DEFAULT_RULES, type Game, type LeagueRules, type LockedLine, type Pick 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { Platform } from 'react-native';
 
-import type { Api, DuesRow, Invite, League, Member, Role, WeekData } from './model';
+import type { Api, DuesRow, Invite, JoinRequest, League, Member, Person, PersonLeague, Role, WeekData } from './model';
 
 type Row = Record<string, any>;
 
@@ -17,7 +17,31 @@ const rulesFromRow = (r: Row): LeagueRules => ({
   pickLock: r.pick_lock,
   missedPick: r.missed_pick,
   tiebreaker: r.tiebreaker,
+  showSpreads: r.show_spreads ?? true,
+  weeklyTiebreakers: r.weekly_tiebreakers ?? DEFAULT_RULES.weeklyTiebreakers,
+  seasonTiebreakers: r.season_tiebreakers ?? DEFAULT_RULES.seasonTiebreakers,
+  weekWeights: r.week_weights ?? {},
+  dropWorst: r.drop_worst ?? 0,
 });
+
+const leagueFromRow = (l: Row, myRole: League['myRole']): League => ({
+  id: l.id,
+  name: l.name,
+  inviteCode: l.invite_code,
+  season: l.season,
+  myRole,
+  rules: rulesFromRow(l),
+  memberCount: l.league_members?.[0]?.count ?? 1,
+  feeStatus: l.fee_status,
+  duesAmountCents: l.dues_amount_cents,
+  startWeek: l.start_week ?? 1,
+  endWeek: l.end_week ?? 18,
+  entriesLocked: l.entries_locked ?? false,
+  entriesCloseWeek: l.entries_close_week ?? null,
+});
+
+/** Strip characters that would break a PostgREST filter. */
+const safe = (q: string) => q.replace(/[^\p{L}\p{N} _.'-]/gu, '').trim().slice(0, 40);
 
 const rulesToRow = (r: Partial<LeagueRules>): Row => {
   const out: Row = {};
@@ -30,6 +54,11 @@ const rulesToRow = (r: Partial<LeagueRules>): Row => {
   if (r.pickLock !== undefined) out.pick_lock = r.pickLock;
   if (r.missedPick !== undefined) out.missed_pick = r.missedPick;
   if (r.tiebreaker !== undefined) out.tiebreaker = r.tiebreaker;
+  if (r.showSpreads !== undefined) out.show_spreads = r.showSpreads;
+  if (r.weeklyTiebreakers !== undefined) out.weekly_tiebreakers = r.weeklyTiebreakers;
+  if (r.seasonTiebreakers !== undefined) out.season_tiebreakers = r.seasonTiebreakers;
+  if (r.weekWeights !== undefined) out.week_weights = r.weekWeights;
+  if (r.dropWorst !== undefined) out.drop_worst = r.dropWorst;
   return out;
 };
 
@@ -112,12 +141,34 @@ export function makeSupabaseApi(url: string, anonKey: string): Api {
     async me() {
       const { data } = await sb.auth.getUser();
       if (!data.user) return null;
-      const p = must(await sb.from('profiles').select('display_name').eq('id', data.user.id).maybeSingle());
-      return { id: data.user.id, name: p?.display_name ?? 'Player' };
+      const p = must(await sb.from('profiles').select('display_name, first_name, last_name, username').eq('id', data.user.id).maybeSingle());
+      return {
+        id: data.user.id,
+        name: p?.display_name ?? 'Player',
+        firstName: p?.first_name ?? null,
+        lastName: p?.last_name ?? null,
+        username: p?.username ?? null,
+      };
     },
-    async signUp(name, email, password) {
-      const { error } = await sb.auth.signUp({ email, password, options: { data: { display_name: name } } });
-      if (error) throw error;
+    async usernameAvailable(username) {
+      return Boolean(must(await sb.rpc('username_available', { u: username })));
+    },
+    async signUp({ firstName, lastName, username, email, password }) {
+      if (!must(await sb.rpc('username_available', { u: username }))) throw new Error('That username is taken');
+      const { error } = await sb.auth.signUp({
+        email,
+        password,
+        options: { data: { first_name: firstName, last_name: lastName, username } },
+      });
+      if (error) throw new Error(/database error/i.test(error.message) ? 'That username is taken' : error.message);
+    },
+    async updateProfile({ firstName, lastName, username }) {
+      const me = await uid();
+      const res = await sb
+        .from('profiles')
+        .update({ first_name: firstName, last_name: lastName, username, display_name: `${firstName} ${lastName}`.trim().slice(0, 40) })
+        .eq('id', me);
+      if (res.error) throw new Error(res.error.code === '23505' ? 'That username is taken' : res.error.message);
     },
     async signIn(email, password) {
       const { error } = await sb.auth.signInWithPassword({ email, password });
@@ -129,23 +180,20 @@ export function makeSupabaseApi(url: string, anonKey: string): Api {
 
     async leagues() {
       const me = await uid();
-      const rows = must(
-        await sb.from('league_members').select('role, leagues(*, league_members(count))').eq('user_id', me),
-      );
-      return rows.map(
-        (r: Row): League => ({
-          id: r.leagues.id,
-          name: r.leagues.name,
-          inviteCode: r.leagues.invite_code,
-          season: r.leagues.season,
-          myRole: r.role,
-          rules: rulesFromRow(r.leagues),
-          memberCount: r.leagues.league_members?.[0]?.count ?? 1,
-          feeStatus: r.leagues.fee_status,
-          duesAmountCents: r.leagues.dues_amount_cents,
-          startWeek: r.leagues.start_week ?? 1,
-        }),
-      );
+      const [rows, follows] = await Promise.all([
+        sb.from('league_members').select('role, leagues(*, league_members(count))').eq('user_id', me).then(must),
+        sb.from('league_follows').select('leagues(*, league_members(count))').eq('user_id', me).then(must),
+      ]);
+      return [
+        ...rows.map((r: Row) => leagueFromRow(r.leagues, r.role)),
+        ...follows.filter((f: Row) => f.leagues).map((f: Row) => leagueFromRow(f.leagues, 'follower')),
+      ];
+    },
+
+    async weeks(leagueId) {
+      const league = must(await sb.from('leagues').select('season').eq('id', leagueId).single());
+      const rows = must(await sb.from('weeks').select('week, first_kickoff').eq('season', league.season).order('week'));
+      return rows.map((w: Row) => ({ week: w.week, firstKickoff: w.first_kickoff }));
     },
 
     async week(leagueId, weekNo) {
@@ -198,13 +246,16 @@ export function makeSupabaseApi(url: string, anonKey: string): Api {
       });
     },
 
-    async savePick(leagueId, gameId, side) {
-      const me = await uid();
-      must(await sb.from('picks').upsert({ league_id: leagueId, user_id: me, game_id: gameId, side, updated_at: new Date().toISOString() }));
-    },
-    async saveTiebreak(leagueId, season, week, total) {
-      const me = await uid();
-      must(await sb.from('tiebreak_guesses').upsert({ league_id: leagueId, user_id: me, season, week, total }));
+    async submitPicks(leagueId, season, week, picks, tiebreak) {
+      must(
+        await sb.rpc('submit_picks', {
+          l: leagueId,
+          season_no: season,
+          week_no: week,
+          picks: Object.entries(picks).map(([game_id, side]) => ({ game_id, side })),
+          tiebreak,
+        }),
+      );
     },
 
     async createLeague(input) {
@@ -217,24 +268,110 @@ export function makeSupabaseApi(url: string, anonKey: string): Api {
           .select('*')
           .single(),
       );
-      return {
-        id: row.id,
-        name: row.name,
-        inviteCode: row.invite_code,
-        season: row.season,
-        myRole: 'commissioner',
-        rules: rulesFromRow(row),
-        memberCount: 1,
-        feeStatus: row.fee_status,
-        duesAmountCents: row.dues_amount_cents,
-        startWeek: row.start_week ?? 1,
-      };
+      return leagueFromRow(row, 'commissioner');
     },
     async joinLeague({ code, token }) {
       return must(await sb.rpc('join_league', { code: code ?? null, invite_token: token ?? null })) as string;
     },
-    async updateRules(leagueId, rules) {
-      must(await sb.from('leagues').update(rulesToRow(rules)).eq('id', leagueId));
+    async updateLeague(leagueId, st) {
+      must(
+        await sb
+          .from('leagues')
+          .update({
+            ...rulesToRow(st.rules),
+            start_week: st.startWeek,
+            end_week: st.endWeek,
+            entries_locked: st.entriesLocked,
+            entries_close_week: st.entriesCloseWeek,
+          })
+          .eq('id', leagueId),
+      );
+    },
+    async deleteLeague(leagueId) {
+      must(await sb.from('leagues').delete().eq('id', leagueId));
+    },
+    async joinRequests(leagueId) {
+      const rows = must(
+        await sb
+          .from('join_requests')
+          .select('user_id, created_at, profiles(display_name, username)')
+          .eq('league_id', leagueId)
+          .eq('status', 'pending')
+          .order('created_at'),
+      );
+      return rows.map(
+        (r: Row): JoinRequest => ({ userId: r.user_id, name: r.profiles?.display_name ?? 'Player', username: r.profiles?.username ?? null, createdAt: r.created_at }),
+      );
+    },
+    async decideJoinRequest(leagueId, userId, approve) {
+      must(await sb.rpc('decide_join_request', { l: leagueId, member: userId, approve }));
+    },
+
+    async searchPeople(q) {
+      const me = await uid();
+      const term = safe(q);
+      if (term.length < 2) return [];
+      const [rows, mine] = await Promise.all([
+        sb
+          .from('profiles')
+          .select('id, display_name, username')
+          .or(`username.ilike.%${term}%,display_name.ilike.%${term}%,first_name.ilike.%${term}%,last_name.ilike.%${term}%`)
+          .neq('id', me)
+          .limit(25)
+          .then(must),
+        sb.from('user_follows').select('followee_id').eq('follower_id', me).then(must),
+      ]);
+      const following = new Set(mine.map((f: Row) => f.followee_id));
+      return rows.map((p: Row): Person => ({ id: p.id, name: p.display_name, username: p.username, following: following.has(p.id) }));
+    },
+    async following() {
+      const me = await uid();
+      const rows = must(
+        await sb
+          .from('user_follows')
+          .select('followee:profiles!user_follows_followee_id_fkey(id, display_name, username)')
+          .eq('follower_id', me)
+          .order('created_at', { ascending: false }),
+      );
+      return rows
+        .filter((r: Row) => r.followee)
+        .map((r: Row): Person => ({ id: r.followee.id, name: r.followee.display_name, username: r.followee.username, following: true }));
+    },
+    async follow(userId, on) {
+      const me = await uid();
+      if (on) must(await sb.from('user_follows').upsert({ follower_id: me, followee_id: userId }, { ignoreDuplicates: true }));
+      else must(await sb.from('user_follows').delete().eq('follower_id', me).eq('followee_id', userId));
+    },
+    async person(userId) {
+      const me = await uid();
+      const [p, f] = await Promise.all([
+        sb.from('profiles').select('id, display_name, username').eq('id', userId).maybeSingle().then(must),
+        sb.from('user_follows').select('followee_id').eq('follower_id', me).eq('followee_id', userId).then(must),
+      ]);
+      return p ? { id: p.id, name: p.display_name, username: p.username, following: f.length > 0 } : null;
+    },
+    async personLeagues(userId) {
+      const rows = must(await sb.rpc('user_leagues', { u: userId }));
+      return (rows as Row[]).map(
+        (r): PersonLeague => ({
+          id: r.id,
+          name: r.name,
+          season: r.season,
+          mode: r.mode,
+          memberCount: Number(r.member_count),
+          commissioner: r.commissioner,
+          myStatus: r.my_status,
+          open: r.open,
+        }),
+      );
+    },
+    async followLeague(leagueId, on) {
+      const me = await uid();
+      if (on) must(await sb.from('league_follows').upsert({ league_id: leagueId, user_id: me }, { ignoreDuplicates: true }));
+      else must(await sb.from('league_follows').delete().eq('league_id', leagueId).eq('user_id', me));
+    },
+    async requestJoin(leagueId) {
+      must(await sb.rpc('request_join', { l: leagueId }));
     },
 
     async dues(leagueId) {
@@ -270,7 +407,11 @@ export function makeSupabaseApi(url: string, anonKey: string): Api {
     },
     async sendInvites(leagueId, note) {
       const { data, error } = await sb.functions.invoke('send-invites', { body: { leagueId, note } });
-      if (error) throw error;
+      if (error) {
+        // Show the function's own message rather than the client's generic one.
+        const body = await (error as { context?: Response }).context?.json?.().catch(() => null);
+        throw new Error(body?.error ?? error.message);
+      }
       return (data as { sent: number }).sent;
     },
   };

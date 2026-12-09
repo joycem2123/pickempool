@@ -1,9 +1,11 @@
-import { Redirect } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { Tabs } from 'expo-router/js-tabs';
 import { SymbolView } from 'expo-symbols';
 import { ActivityIndicator, View } from 'react-native';
 
 import { api, useLoad } from '@/lib/api';
+import { useDraft } from '@/store/draft';
+import { LeaveGuard } from '@/ui/LeaveGuard';
 import { C, F } from '@/ui/theme';
 
 type IconName = Parameters<typeof SymbolView>[0]['name'];
@@ -24,7 +26,18 @@ export default function TabsLayout() {
   if (!me.data) return <Redirect href="/sign-in" />;
 
   return (
+    <>
     <Tabs
+      screenListeners={({ route }) => ({
+        // Leaving Picks with unsubmitted changes: ask first.
+        tabPress: (e) => {
+          const d = useDraft.getState();
+          if (!d.dirty || route.name === 'picks') return;
+          e.preventDefault();
+          const href = route.name === 'index' ? '/' : `/${route.name}`;
+          d.request(() => router.navigate(href as '/'));
+        },
+      })}
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: C.accent,
@@ -39,7 +52,10 @@ export default function TabsLayout() {
         name="standings"
         options={{ title: 'Standings', tabBarIcon: icon({ ios: 'chart.bar', android: 'leaderboard', web: 'leaderboard' }) }}
       />
+      <Tabs.Screen name="friends" options={{ title: 'Friends', tabBarIcon: icon({ ios: 'person.2', android: 'group_add', web: 'group_add' }) }} />
       <Tabs.Screen name="league" options={{ title: 'League', tabBarIcon: icon({ ios: 'person.3', android: 'groups', web: 'groups' }) }} />
     </Tabs>
+    <LeaveGuard />
+    </>
   );
 }

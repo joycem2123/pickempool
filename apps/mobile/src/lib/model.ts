@@ -5,6 +5,43 @@ export type Role = 'commissioner' | 'co_commissioner' | 'member';
 export interface Me {
   id: string;
   name: string;
+  firstName: string | null;
+  lastName: string | null;
+  username: string | null;
+}
+
+export interface SignUpInput {
+  firstName: string;
+  lastName: string;
+  username: string;
+  email: string;
+  password: string;
+}
+
+export interface Person {
+  id: string;
+  name: string;
+  username: string | null;
+  following: boolean;
+}
+
+/** A league on someone's profile, and your relationship to it. */
+export interface PersonLeague {
+  id: string;
+  name: string;
+  season: number;
+  mode: 'ats' | 'su';
+  memberCount: number;
+  commissioner: string;
+  myStatus: 'member' | 'following' | 'requested' | null;
+  open: boolean;
+}
+
+export interface JoinRequest {
+  userId: string;
+  name: string;
+  username: string | null;
+  createdAt: string;
 }
 
 export interface Member {
@@ -18,13 +55,33 @@ export interface League {
   name: string;
   inviteCode: string;
   season: number;
-  myRole: Role;
+  /** 'follower' = following the league read-only (not playing). */
+  myRole: Role | 'follower';
   rules: LeagueRules;
   memberCount: number;
   feeStatus: 'unpaid' | 'paid';
   duesAmountCents: number | null;
   /** First week that counts for members; earlier weeks only feed team form and insights. */
   startWeek: number;
+  endWeek: number;
+  /** Commissioner closed the league to new members. */
+  entriesLocked: boolean;
+  /** Entries close when this week kicks off (null = open all season). */
+  entriesCloseWeek: number | null;
+}
+
+/** Everything the commissioner can change: scoring rules plus schedule and entries. */
+export interface LeagueSettings {
+  rules: LeagueRules;
+  startWeek: number;
+  endWeek: number;
+  entriesLocked: boolean;
+  entriesCloseWeek: number | null;
+}
+
+export interface WeekSummary {
+  week: number;
+  firstKickoff: string;
 }
 
 export interface WeekData {
@@ -63,18 +120,34 @@ export interface NewLeague {
 export interface Api {
   readonly demo: boolean;
   me(): Promise<Me | null>;
-  signUp(name: string, email: string, password: string): Promise<void>;
+  signUp(input: SignUpInput): Promise<void>;
+  usernameAvailable(username: string): Promise<boolean>;
+  updateProfile(p: { firstName: string; lastName: string; username: string }): Promise<void>;
   signIn(email: string, password: string): Promise<void>;
   signOut(): Promise<void>;
+  /** Leagues you play in, then leagues you follow. */
   leagues(): Promise<League[]>;
+  /** The season's weeks (for the week picker). */
+  weeks(leagueId: string): Promise<WeekSummary[]>;
+  /** One week; without a week number, the current one. */
   week(leagueId: string, week?: number): Promise<WeekData | null>;
-  /** Week-by-week data for season standings (completed weeks only). */
+  /** Week-by-week data for season standings (every week that has kicked off). */
   seasonWeeks(leagueId: string): Promise<WeekData[]>;
-  savePick(leagueId: string, gameId: string, side: Side): Promise<void>;
-  saveTiebreak(leagueId: string, season: number, week: number, total: number): Promise<void>;
+  /** Submit the whole week at once: every open game plus the tiebreaker. All or nothing. */
+  submitPicks(leagueId: string, season: number, week: number, picks: Record<string, Side>, tiebreak: number | null): Promise<void>;
   createLeague(input: NewLeague): Promise<League>;
   joinLeague(codeOrToken: { code?: string; token?: string }): Promise<string>;
-  updateRules(leagueId: string, rules: Partial<League['rules']>): Promise<void>;
+  updateLeague(leagueId: string, s: LeagueSettings): Promise<void>;
+  deleteLeague(leagueId: string): Promise<void>;
+  joinRequests(leagueId: string): Promise<JoinRequest[]>;
+  decideJoinRequest(leagueId: string, userId: string, approve: boolean): Promise<void>;
+  searchPeople(q: string): Promise<Person[]>;
+  following(): Promise<Person[]>;
+  follow(userId: string, on: boolean): Promise<void>;
+  personLeagues(userId: string): Promise<PersonLeague[]>;
+  person(userId: string): Promise<Person | null>;
+  followLeague(leagueId: string, on: boolean): Promise<void>;
+  requestJoin(leagueId: string): Promise<void>;
   dues(leagueId: string): Promise<DuesRow[]>;
   setDues(leagueId: string, userId: string, paid: boolean, note?: string): Promise<void>;
   invites(leagueId: string): Promise<Invite[]>;

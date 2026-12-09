@@ -1,4 +1,4 @@
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { Text, TextInput } from 'react-native';
 
@@ -8,7 +8,8 @@ import { Body, Button, Screen } from '@/ui/kit';
 import { C, F, R, themed } from '@/ui/theme';
 
 export default function JoinLeague() {
-  const [code, setCode] = useState('');
+  const params = useLocalSearchParams<{ code?: string }>();
+  const [code, setCode] = useState((params.code ?? '').toUpperCase().slice(0, 6));
   const [error, setError] = useState<string | null>(null);
   const setLeague = useApp((s) => s.setLeague);
 

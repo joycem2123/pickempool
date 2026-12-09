@@ -14,7 +14,7 @@ import {
 } from '@pickpool/engine';
 
 import { now, startDemoClock } from './clock';
-import type { Api, DuesRow, Invite, League, Me, Member, WeekData } from './model';
+import type { Api, DuesRow, Invite, League, Me, Member, Person, WeekData } from './model';
 
 const HOUR = 3600000;
 const DAY = 24 * HOUR;
@@ -39,7 +39,7 @@ const half = (n: number) => Math.round(n * 2) / 2;
 
 // ---------------------------------------------------------------- league
 
-const me: Me = { id: 'me', name: 'Jordan' };
+const me: Me = { id: 'me', name: 'Jordan Lee', firstName: 'Jordan', lastName: 'Lee', username: 'jordan' };
 const PLAYERS: [Member, number][] = [
   [{ id: 'dana', name: 'Dana R.', role: 'commissioner' }, 0.55],
   [{ id: 'priya', name: 'Priya K.', role: 'co_commissioner' }, 0.53],
@@ -66,6 +66,9 @@ const leagues: League[] = [
     feeStatus: 'paid',
     duesAmountCents: 2000,
     startWeek: 1,
+    endWeek: 18,
+    entriesLocked: false,
+    entriesCloseWeek: null,
   },
   {
     id: 'family',
@@ -78,6 +81,9 @@ const leagues: League[] = [
     feeStatus: 'paid',
     duesAmountCents: null,
     startWeek: 1,
+    endWeek: 18,
+    entriesLocked: false,
+    entriesCloseWeek: null,
   },
 ];
 
@@ -257,6 +263,10 @@ const invites: Invite[] = [
   { id: 'i4', email: 'old.addr@example.com', firstName: null, status: 'bounced', sentAt: sent() },
 ];
 
+const people: Person[] = members
+  .filter((m) => m.id !== me.id)
+  .map((m, i) => ({ id: m.id, name: m.name, username: m.name.split(' ')[0]!.toLowerCase(), following: i < 4 }));
+
 const wait = () => new Promise((res) => setTimeout(res, 80));
 
 export const demoApi: Api = {
@@ -265,12 +275,22 @@ export const demoApi: Api = {
     return me;
   },
   async signUp() {},
+  async usernameAvailable(u) {
+    return u.toLowerCase() !== me.username;
+  },
+  async updateProfile(p) {
+    Object.assign(me, { ...p, name: `${p.firstName} ${p.lastName}` });
+  },
   async signIn() {},
   async signOut() {},
   async leagues() {
     await wait();
     data();
     return leagues;
+  },
+  async weeks() {
+    const d = data();
+    return [...d.weeks.entries()].map(([week, w]) => ({ week, firstKickoff: w.games[0]!.kickoff }));
   },
   async week(_leagueId, week = CURRENT_WEEK) {
     await wait();
@@ -280,14 +300,14 @@ export const demoApi: Api = {
     await wait();
     return Array.from({ length: CURRENT_WEEK - 1 }, (_, i) => weekData(i + 1));
   },
-  async savePick(_leagueId, gameId, side) {
-    const picks = data().weeks.get(CURRENT_WEEK)!.picks;
-    const i = picks.findIndex((p) => p.userId === me.id && p.gameId === gameId);
-    if (i >= 0) picks[i] = { ...picks[i]!, side };
-    else picks.push({ userId: me.id, gameId, side });
-  },
-  async saveTiebreak(_l, _s, _w, total) {
-    data().weeks.get(CURRENT_WEEK)!.tiebreak.guesses[me.id] = total;
+  async submitPicks(_l, _s, week, picks, tiebreak) {
+    const w = data().weeks.get(week)!;
+    for (const [gameId, side] of Object.entries(picks)) {
+      const i = w.picks.findIndex((p) => p.userId === me.id && p.gameId === gameId);
+      if (i >= 0) w.picks[i] = { ...w.picks[i]!, side };
+      else w.picks.push({ userId: me.id, gameId, side });
+    }
+    if (tiebreak != null) w.tiebreak.guesses[me.id] = tiebreak;
   },
   async createLeague(input) {
     const l: League = {
@@ -301,6 +321,9 @@ export const demoApi: Api = {
       feeStatus: 'unpaid',
       duesAmountCents: null,
       startWeek: 1,
+      endWeek: 18,
+      entriesLocked: false,
+      entriesCloseWeek: null,
     };
     leagues.push(l);
     return l;
@@ -308,10 +331,37 @@ export const demoApi: Api = {
   async joinLeague() {
     return 'office';
   },
-  async updateRules(leagueId, rules) {
+  async updateLeague(leagueId, st) {
     const l = leagues.find((x) => x.id === leagueId);
-    if (l) l.rules = { ...l.rules, ...rules };
+    if (l) Object.assign(l, st);
   },
+  async deleteLeague(leagueId) {
+    const i = leagues.findIndex((x) => x.id === leagueId);
+    if (i >= 0) leagues.splice(i, 1);
+  },
+  async joinRequests() {
+    return [{ userId: 'ava', name: 'Ava Chen', username: 'avac', createdAt: now().toISOString() }];
+  },
+  async decideJoinRequest() {},
+  async searchPeople(q) {
+    const t = q.toLowerCase();
+    return people.filter((p) => p.name.toLowerCase().includes(t) || p.username?.includes(t));
+  },
+  async following() {
+    return people.filter((p) => p.following);
+  },
+  async follow(userId, on) {
+    const p = people.find((x) => x.id === userId);
+    if (p) p.following = on;
+  },
+  async person(userId) {
+    return people.find((p) => p.id === userId) ?? null;
+  },
+  async personLeagues() {
+    return [{ id: 'office', name: 'Office Sunday Pool', season: SEASON, mode: 'ats', memberCount: members.length, commissioner: 'Dana R.', myStatus: 'member', open: true }];
+  },
+  async followLeague() {},
+  async requestJoin() {},
   async dues() {
     await wait();
     return members.map<DuesRow>((m) => ({ userId: m.id, name: m.name, ...dues[m.id]! }));

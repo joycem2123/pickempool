@@ -48,13 +48,34 @@ export interface LeagueRules {
   pushPoints: number;
   /** Points for a tied game in a straight-up league. */
   tiePoints: number;
-  /** Picks lock at each game's kickoff, or all at the week's first kickoff. */
-  pickLock: 'kickoff' | 'first-game';
-  /** What happens when a member doesn't pick a game before it locks. */
+  /**
+   * When picks lock: each game at its kickoff; Thursday/Saturday games at kickoff and the
+   * rest at Sunday's first kickoff; or every game at the week's first kickoff.
+   */
+  pickLock: 'kickoff' | 'sunday' | 'first-game';
+  /**
+   * Autopick for a member who didn't submit picks: 'loss' = off (a missed game is a loss).
+   * Only Sunday-onward games are ever auto-picked; a missed Thursday game is a loss.
+   */
   missedPick: 'loss' | 'favorite' | 'home';
-  /** Weekly tiebreaker on the total points of one game (usually Monday night). */
+  /** Weekly tiebreaker game (always the week's last game, Monday night): closest total. */
   tiebreaker: 'closest' | 'closest-without-going-over';
+  /** Straight-up leagues: show the spread on the picksheet, for information only. */
+  showSpreads: boolean;
+  /** Ordered tiebreakers after points for the weekly leaderboard. */
+  weeklyTiebreakers: WeeklyTiebreaker[];
+  /** Ordered tiebreakers after points for the season leaderboard. */
+  seasonTiebreakers: SeasonTiebreaker[];
+  /** Weighted scoring: week number → point multiplier (missing weeks count 1x). Empty = off. */
+  weekWeights: Record<string, number>;
+  /** Drop each member's lowest-scoring week(s) from the season total. 0 = off. */
+  dropWorst: number;
 }
+
+/** Weekly ties: total points on the tiebreaker game, wins, the tiebreaker game's pick, fewest auto picks. */
+export type WeeklyTiebreaker = 'tiebreak_total' | 'wins' | 'tiebreak_pick' | 'fewest_autopicks';
+/** Season ties: weeks won, wins, fewest auto picks. */
+export type SeasonTiebreaker = 'weeks_won' | 'wins' | 'fewest_autopicks';
 
 export const DEFAULT_RULES: LeagueRules = {
   mode: 'ats',
@@ -66,6 +87,11 @@ export const DEFAULT_RULES: LeagueRules = {
   pickLock: 'kickoff',
   missedPick: 'loss',
   tiebreaker: 'closest',
+  showSpreads: true,
+  weeklyTiebreakers: ['tiebreak_total', 'fewest_autopicks'],
+  seasonTiebreakers: ['weeks_won', 'wins'],
+  weekWeights: {},
+  dropWorst: 0,
 };
 
 export interface Pick {

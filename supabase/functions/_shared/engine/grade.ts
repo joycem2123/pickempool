@@ -23,7 +23,8 @@ export function autoPickSide(line: LockedLine | undefined, rules: LeagueRules): 
 
 /**
  * Grade one member's pick on one game. `cover` lets callers (what-if) supply a result
- * for a game that isn't final; otherwise it is computed from the score.
+ * for a game that isn't final; otherwise it is computed from the score. `canAutoPick` is
+ * false for early (Thursday/Saturday) games, which are never auto-picked.
  */
 export function gradePick(
   game: Game,
@@ -31,8 +32,9 @@ export function gradePick(
   pick: Pick | undefined,
   rules: LeagueRules,
   cover: Cover | null = coverFor(game, line, rules),
+  canAutoPick = true,
 ): GradedPick {
-  const auto = pick ? null : autoPickSide(line, rules);
+  const auto = pick || !canAutoPick ? null : autoPickSide(line, rules);
   const side = pick?.side ?? auto;
   const base = { gameId: game.id, side, autoPicked: !pick && side !== null };
   if (cover === null) return { ...base, result: 'pending', points: 0 };

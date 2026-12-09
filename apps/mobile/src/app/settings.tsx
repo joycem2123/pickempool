@@ -1,8 +1,10 @@
 import { teamInfo } from '@pickpool/engine';
 import { router } from 'expo-router';
-import { Text, View } from 'react-native';
+import { useState } from 'react';
+import { Text, TextInput, View } from 'react-native';
 
 import { api, useLoad } from '@/lib/api';
+import type { Me } from '@/lib/model';
 import { useApp } from '@/store/app';
 import { Avatar, Button, Display, Icon, Label, Row, Screen, SectionTitle, Spacer, Tap, TeamBadge, tick, type IconName } from '@/ui/kit';
 import { C, F, R, S, alpha, themed } from '@/ui/theme';
@@ -27,9 +29,12 @@ export default function Settings() {
         <Avatar name={me.data?.name ?? '?'} size={52} ring={C.accent} />
         <View style={{ flex: 1 }}>
           <Display size={30}>{me.data?.name ?? 'Your account'}</Display>
-          <Text style={styles.meta}>{api.demo ? 'Demo account' : 'Signed in'}</Text>
+          <Text style={styles.meta}>{me.data?.username ? `@${me.data.username}` : api.demo ? 'Demo account' : 'Signed in'}</Text>
         </View>
       </Row>
+
+      <SectionTitle title="Profile" />
+      {me.data && <Profile key={me.data.id} me={me.data} onSaved={me.reload} />}
 
       <SectionTitle title="Appearance" />
       <View style={styles.modes}>
@@ -104,7 +109,55 @@ export default function Settings() {
   );
 }
 
+function Profile({ me, onSaved }: { me: Me; onSaved: () => void }) {
+  const [first, setFirst] = useState(me.firstName ?? '');
+  const [last, setLast] = useState(me.lastName ?? '');
+  const [username, setUsername] = useState(me.username ?? '');
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const changed = first !== (me.firstName ?? '') || last !== (me.lastName ?? '') || username !== (me.username ?? '');
+  const valid = first.trim() && last.trim() && /^[a-zA-Z0-9_.]{3,20}$/.test(username);
+  return (
+    <View style={[styles.rowCard, { flexDirection: 'column', alignItems: 'stretch' }]}>
+      <Row gap={S.sm}>
+        <TextInput accessibilityLabel="First name" value={first} onChangeText={setFirst} placeholder="First name" placeholderTextColor={C.dim} style={[styles.input, { flex: 1 }]} />
+        <TextInput accessibilityLabel="Last name" value={last} onChangeText={setLast} placeholder="Last name" placeholderTextColor={C.dim} style={[styles.input, { flex: 1 }]} />
+      </Row>
+      <TextInput
+        accessibilityLabel="Username"
+        value={username}
+        onChangeText={(t) => setUsername(t.replace(/[^a-zA-Z0-9_.]/g, '').slice(0, 20))}
+        placeholder="username"
+        autoCapitalize="none"
+        autoCorrect={false}
+        placeholderTextColor={C.dim}
+        style={styles.input}
+      />
+      {msg && <Text style={{ color: msg.ok ? C.win : C.loss, fontFamily: F.medium }}>{msg.text}</Text>}
+      <Button
+        small
+        label="Save profile"
+        disabled={!changed || !valid}
+        onPress={async () => {
+          setMsg(null);
+          try {
+            if (username.toLowerCase() !== (me.username ?? '').toLowerCase() && !(await api.usernameAvailable(username))) {
+              setMsg({ ok: false, text: `@${username} is taken` });
+              return;
+            }
+            await api.updateProfile({ firstName: first.trim(), lastName: last.trim(), username });
+            setMsg({ ok: true, text: 'Saved' });
+            onSaved();
+          } catch (e) {
+            setMsg({ ok: false, text: (e as Error).message });
+          }
+        }}
+      />
+    </View>
+  );
+}
+
 const styles = themed(() => ({
+  input: { height: 44, borderWidth: 1, borderColor: C.line, borderRadius: R.md, paddingHorizontal: 12, fontSize: 15, color: C.text },
   meta: { fontFamily: F.medium, fontSize: 12, color: C.dim },
   title: { fontFamily: F.bold, fontSize: 15, color: C.text },
   body: { fontFamily: F.body, fontSize: 14, lineHeight: 20, color: C.sub },

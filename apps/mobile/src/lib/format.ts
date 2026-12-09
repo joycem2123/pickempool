@@ -30,3 +30,6 @@ export function greeting(d = new Date()) {
   const h = d.getHours();
   return h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening';
 }
+
+/** "Sep 10" in Eastern time */
+export const dateLabel = (iso: string) => new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', timeZone: ET });

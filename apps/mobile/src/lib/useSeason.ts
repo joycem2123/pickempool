@@ -17,9 +17,9 @@ const toLeagueWeek = (w: WeekData): LeagueWeek => ({
  * Everything the Home and Picks screens need for one league: this week, the season so
  * far, your stats and each team's form.
  */
-export function useSeason(league: League | undefined) {
+export function useSeason(league: League | undefined, weekNo?: number) {
   const me = useLoad(() => api.me(), []);
-  const week = useLoad(() => (league ? api.week(league.id) : Promise.resolve(null)), [league?.id]);
+  const week = useLoad(() => (league ? api.week(league.id, weekNo) : Promise.resolve(null)), [league?.id, weekNo]);
   const past = useLoad(() => (league ? api.seasonWeeks(league.id) : Promise.resolve([] as WeekData[])), [league?.id]);
 
   // The current week may also be in `past` once it has kicked off; keep one copy of each.

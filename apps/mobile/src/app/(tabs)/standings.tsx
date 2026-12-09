@@ -1,5 +1,6 @@
 import {
   formatSpread,
+  isPickLocked,
   leagueSpread,
   seasonStandings,
   spreadFor,
@@ -7,28 +8,50 @@ import {
   weeklyStandings,
   whatIf,
   type LeagueRules,
+  type SeasonRow,
   type Side,
+  type StandingRow,
 } from '@pickpool/engine';
 import { useMemo, useState } from 'react';
-import { Text, View } from 'react-native';
+import { ScrollView, Text, View } from 'react-native';
 
 import { api, useLoad } from '@/lib/api';
 import type { WeekData } from '@/lib/model';
 import { useLeagues } from '@/lib/useLeague';
 import { Ring, visibleTeamColor } from '@/ui/charts';
+import { now } from '@/lib/clock';
 import { Avatar, Body, Button, Card, Display, Empty, Icon, Label, Loading, Num, Row, Screen, Segmented, Spacer, Tap, TeamBadge } from '@/ui/kit';
 import { C, F, R, S, alpha, themed } from '@/ui/theme';
+import { WeekPicker } from '@/ui/WeekPicker';
 
-type Tab = 'weekly' | 'season' | 'whatif';
+type Tab = 'weekly' | 'season' | 'picks' | 'whatif';
+
+const weekRows = (w: WeekData, rules: LeagueRules) =>
+  weeklyStandings({ memberIds: w.members.map((m) => m.id), games: w.games, lines: w.lines, picks: w.picks, rules, tiebreak: w.tiebreak ?? undefined });
 
 export default function Standings() {
   const { current } = useLeagues();
   const me = useLoad(() => api.me(), []);
   const [tab, setTab] = useState<Tab>('weekly');
-  const week = useLoad(() => (current ? api.week(current.id) : Promise.resolve(null)), [current?.id]);
+  const [weekNo, setWeekNo] = useState<number | undefined>();
+  const [thisWeek, setThisWeek] = useState<number>();
+  const weeks = useLoad(() => (current ? api.weeks(current.id) : Promise.resolve([])), [current?.id]);
+  const week = useLoad(() => (current ? api.week(current.id, weekNo) : Promise.resolve(null)), [current?.id, weekNo]);
   const season = useLoad(() => (current ? api.seasonWeeks(current.id) : Promise.resolve([] as WeekData[])), [current?.id]);
+  if (weekNo == null && week.data && thisWeek !== week.data.week) setThisWeek(week.data.week);
+
+  const counted = useMemo(
+    () => (current ? (season.data ?? []).filter((w) => w.week >= current.startWeek && w.week <= current.endWeek) : []),
+    [season.data, current],
+  );
+  const seasonRows = useMemo(() => {
+    if (!current) return { rows: [] as SeasonRow[], before: [] as SeasonRow[] };
+    const per = counted.map((w) => ({ week: w.week, rows: weekRows(w, current.rules) }));
+    return { rows: seasonStandings(per, current.rules), before: seasonStandings(per.slice(0, -1), current.rules) };
+  }, [counted, current]);
 
   if (!current) return <Screen><Body>Join or create a league to see standings.</Body></Screen>;
+  const showWeek = tab !== 'season';
 
   return (
     <Screen>
@@ -42,14 +65,18 @@ export default function Standings() {
         value={tab}
         onChange={setTab}
         options={[
-          { value: 'weekly', label: `Week ${week.data?.week ?? ''}` },
+          { value: 'weekly', label: 'Weekly' },
           { value: 'season', label: 'Season' },
+          { value: 'picks', label: 'All picks' },
           { value: 'whatif', label: 'What-if' },
         ]}
       />
-      {!week.data && (week.loading ? <Loading /> : <Empty icon="trophy" title="No standings yet" body="Standings fill in once the first games of the week kick off." />)}
+      {showWeek && <WeekPicker weeks={weeks.data ?? []} value={week.data?.week ?? weekNo} current={thisWeek} onChange={setWeekNo} />}
+      {showWeek && !week.data && (week.loading ? <Loading /> : <Empty icon="trophy" title="No standings yet" body="Standings fill in once the first games of the week kick off." />)}
       {tab === 'weekly' && week.data && <Weekly data={week.data} rules={current.rules} myId={me.data?.id} />}
-      {tab === 'season' && (season.loading || !week.data ? <Loading /> : <Season weeks={(season.data ?? []).filter((w) => w.week >= current.startWeek)} rules={current.rules} myId={me.data?.id} />)}
+      {tab === 'season' &&
+        (season.loading ? <Loading /> : <Season weeks={counted} rows={seasonRows.rows} before={seasonRows.before} myId={me.data?.id} />)}
+      {tab === 'picks' && week.data && <AllPicks data={week.data} rules={current.rules} myId={me.data?.id} season={seasonRows.rows} />}
       {tab === 'whatif' && week.data && <WhatIf data={week.data} rules={current.rules} myId={me.data?.id} />}
     </Screen>
   );
@@ -67,7 +94,9 @@ function PlayerRow({
   secondary,
   right,
   change,
+  autoPicks,
 }: {
+  autoPicks?: number;
   rank: string;
   name: string;
   me: boolean;
@@ -90,12 +119,18 @@ function PlayerRow({
         )}
       </View>
       <Avatar name={name} size={34} ring={me ? C.accent : undefined} />
-      <View style={{ flex: 1 }}>
-        <Text style={styles.name} numberOfLines={1}>
+      <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 6 }}>
+        <Text style={[styles.name, { flexShrink: 1 }]} numberOfLines={1}>
           {name}
           {me ? <Text style={{ color: C.accent }}> · You</Text> : null}
         </Text>
-        {secondary && <Text style={styles.secondary}>{secondary}</Text>}
+        {!!autoPicks && (
+          <View style={styles.auto} accessibilityLabel={`${autoPicks} auto picks`}>
+            <Icon name="robot" size={11} color={C.sub} />
+            <Text style={styles.autoText}>{autoPicks} auto</Text>
+          </View>
+        )}
+        {secondary && <Text style={[styles.secondary, { width: '100%' }]}>{secondary}</Text>}
       </View>
       {right}
       <Num size={24} style={{ minWidth: 40, textAlign: 'right' }}>
@@ -106,14 +141,7 @@ function PlayerRow({
 }
 
 function Weekly({ data, rules, myId }: { data: WeekData; rules: LeagueRules; myId?: string }) {
-  const rows = weeklyStandings({
-    memberIds: data.members.map((m) => m.id),
-    games: data.games,
-    lines: data.lines,
-    picks: data.picks,
-    rules,
-    tiebreak: data.tiebreak ?? undefined,
-  });
+  const rows = weekRows(data, rules);
   const remaining = data.games.filter((g) => g.status !== 'final').length;
   const leader = rows[0];
   return (
@@ -143,21 +171,27 @@ function Weekly({ data, rules, myId }: { data: WeekData; rules: LeagueRules; myI
           name={nameOf(data, r.userId)}
           me={r.userId === myId}
           primary={String(r.points)}
-          secondary={`${r.wins}-${r.losses}${rules.noPush || rules.mode === 'su' ? '' : `-${r.pushes}`}${r.pending ? ` · ${r.pending} in play` : ''}`}
+          autoPicks={r.autoPicks}
+          secondary={`${r.wins}-${r.losses}${rules.noPush || rules.mode === 'su' ? '' : `-${r.pushes}`}${r.pending ? ` · ${r.pending} in play` : ''}${
+            data.tiebreak?.guesses[r.userId] != null && (r.userId === myId || data.games.find((g) => g.id === data.tiebreak!.gameId)?.status !== 'scheduled')
+              ? ` · TB ${data.tiebreak.guesses[r.userId]}`
+              : ''
+          }`}
         />
       ))}
+      {rows.some((r) => r.autoPicks) && (
+        <Row gap={6}>
+          <Icon name="robot" size={12} color={C.dim} />
+          <Text style={styles.secondary}>Auto: games picked for a player who didn&apos;t submit.</Text>
+        </Row>
+      )}
     </>
   );
 }
 
-function Season({ weeks, rules, myId }: { weeks: WeekData[]; rules: LeagueRules; myId?: string }) {
-  const first = weeks[0];
+function Season({ weeks, rows, before, myId }: { weeks: WeekData[]; rows: SeasonRow[]; before: SeasonRow[]; myId?: string }) {
+  const first = weeks[weeks.length - 1];
   if (!first) return <Body>No completed weeks yet.</Body>;
-  const perWeek = weeks.map((w) =>
-    weeklyStandings({ memberIds: w.members.map((m) => m.id), games: w.games, lines: w.lines, picks: w.picks, rules, tiebreak: w.tiebreak ?? undefined }),
-  );
-  const rows = seasonStandings(perWeek);
-  const before = seasonStandings(perWeek.slice(0, -1));
   const rankBefore = new Map(before.map((r) => [r.userId, r.rank]));
   const podium = rows.slice(0, 3);
   return (
@@ -191,7 +225,8 @@ function Season({ weeks, rules, myId }: { weeks: WeekData[]; rules: LeagueRules;
           name={nameOf(first, r.userId)}
           me={r.userId === myId}
           primary={String(r.points)}
-          secondary={`${r.weeksWon} week${r.weeksWon === 1 ? '' : 's'} won`}
+          autoPicks={r.autoPicks}
+          secondary={`${r.wins}-${r.losses} · ${r.weeksWon} week${r.weeksWon === 1 ? '' : 's'} won${r.dropped.length ? ` · dropped wk ${r.dropped.join(', ')}` : ''}`}
           change={rankBefore.has(r.userId) ? rankBefore.get(r.userId)! - r.rank : 0}
           right={<Text style={styles.back}>{r.back ? `-${r.back}` : '—'}</Text>}
         />
@@ -288,6 +323,139 @@ function WhatIf({ data, rules, myId }: { data: WeekData; rules: LeagueRules; myI
   );
 }
 
+// ---------------------------------------------------------------- all picks grid
+
+const CELL = 40;
+const NAME_W = 128;
+
+function AllPicks({ data, rules, myId, season }: { data: WeekData; rules: LeagueRules; myId?: string; season: SeasonRow[] }) {
+  const [order, setOrder] = useState<'weekly' | 'season'>('weekly');
+  const rows = useMemo(() => weekRows(data, rules), [data, rules]);
+  const clock = now();
+  const locked = new Map(data.games.map((g) => [g.id, isPickLocked(g, data.games, rules, clock)]));
+  const seasonRank = new Map(season.map((r) => [r.userId, r]));
+  const sorted =
+    order === 'weekly'
+      ? rows
+      : [...rows].sort((a, b) => (seasonRank.get(a.userId)?.rank ?? 999) - (seasonRank.get(b.userId)?.rank ?? 999));
+  const label = (r: StandingRow) => (order === 'weekly' ? r.rankLabel : (seasonRank.get(r.userId)?.rankLabel ?? '–'));
+  const pts = (r: StandingRow) => (order === 'weekly' ? r.points : (seasonRank.get(r.userId)?.points ?? 0));
+  const tb = data.tiebreak;
+
+  return (
+    <>
+      <Row>
+        <Label>Order by</Label>
+        <Spacer />
+        <View style={{ width: 200 }}>
+          <Segmented
+            value={order}
+            onChange={setOrder}
+            options={[
+              { value: 'weekly', label: 'Weekly' },
+              { value: 'season', label: 'Season' },
+            ]}
+          />
+        </View>
+      </Row>
+      <View style={styles.grid}>
+        {/* Names stay put; games scroll sideways. */}
+        <View style={{ width: NAME_W }}>
+          <View style={[styles.gridHead, { alignItems: 'flex-start', paddingLeft: S.sm }]}>
+            <Text style={styles.headText}>PLAYER</Text>
+          </View>
+          {sorted.map((r) => (
+            <View key={r.userId} style={[styles.nameCell, r.userId === myId && { backgroundColor: alpha(C.accent, 0.08) }]}>
+              <Text style={styles.gridRank}>{label(r)}</Text>
+              <Text style={styles.gridName} numberOfLines={1}>
+                {r.userId === myId ? 'You' : nameOf(data, r.userId).split(' ')[0]}
+                {r.userId === myId ? '' : ` ${nameOf(data, r.userId).split(' ')[1]?.[0] ?? ''}`}
+              </Text>
+              {!!r.autoPicks && <Icon name="robot" size={11} color={C.dim} />}
+            </View>
+          ))}
+        </View>
+        <ScrollView horizontal showsHorizontalScrollIndicator>
+          <View>
+            <View style={{ flexDirection: 'row' }}>
+              {data.games.map((g) => {
+                const line = data.lines.find((l) => l.gameId === g.id);
+                return (
+                  <View key={g.id} style={[styles.gridHead, { width: CELL }]}>
+                    <Text style={styles.headTeam}>{teamCode(g.awayTeam)}</Text>
+                    <Text style={styles.headTeam}>{teamCode(g.homeTeam)}</Text>
+                    {rules.mode === 'ats' && line && <Text style={styles.headLine}>{formatSpread(leagueSpread(line, rules))}</Text>}
+                  </View>
+                );
+              })}
+              <View style={[styles.gridHead, { width: 44 }]}>
+                <Text style={styles.headText}>TB</Text>
+              </View>
+              <View style={[styles.gridHead, { width: 48 }]}>
+                <Text style={styles.headText}>PTS</Text>
+              </View>
+            </View>
+            {sorted.map((r) => (
+              <View key={r.userId} style={[{ flexDirection: 'row' }, r.userId === myId && { backgroundColor: alpha(C.accent, 0.08) }]}>
+                {data.games.map((g, i) => {
+                  const p = r.picks[i]!;
+                  const visible = r.userId === myId || locked.get(g.id);
+                  const made = data.picks.some((x) => x.userId === r.userId && x.gameId === g.id);
+                  const show = visible && (made || (locked.get(g.id) && p.side));
+                  const team = p.side === 'home' ? g.homeTeam : g.awayTeam;
+                  const bg = p.result === 'win' ? C.winSoft : p.result === 'loss' ? C.lossSoft : p.result === 'push' ? alpha(C.sub, 0.15) : 'transparent';
+                  return (
+                    <View key={g.id} style={[styles.cell, { backgroundColor: show ? bg : 'transparent' }]}>
+                      {!visible ? (
+                        <Icon name="lock" size={11} color={C.line} />
+                      ) : show && p.side ? (
+                        <View style={p.autoPicked ? { opacity: 0.55 } : undefined}>
+                          <TeamBadge team={team} size={22} />
+                        </View>
+                      ) : (
+                        <Text style={{ color: p.result === 'loss' ? C.loss : C.dim, fontFamily: F.bold }}>–</Text>
+                      )}
+                    </View>
+                  );
+                })}
+                <View style={[styles.cell, { width: 44 }]}>
+                  <Text style={styles.gridNum}>
+                    {tb && (r.userId === myId || locked.get(tb.gameId)) ? (tb.guesses[r.userId] ?? '–') : '·'}
+                  </Text>
+                </View>
+                <View style={[styles.cell, { width: 48 }]}>
+                  <Text style={[styles.gridNum, { fontFamily: F.bold, color: C.text }]}>{pts(r)}</Text>
+                </View>
+              </View>
+            ))}
+          </View>
+        </ScrollView>
+      </View>
+      <Row gap={S.md} style={{ flexWrap: 'wrap' }}>
+        <Legend color={C.winSoft} label="Won" />
+        <Legend color={C.lossSoft} label="Lost" />
+        <Row gap={4}>
+          <Icon name="lock" size={11} color={C.dim} />
+          <Text style={styles.secondary}>Hidden until the game locks</Text>
+        </Row>
+        <Row gap={4}>
+          <Icon name="robot" size={11} color={C.dim} />
+          <Text style={styles.secondary}>Faded logo = auto pick</Text>
+        </Row>
+      </Row>
+    </>
+  );
+}
+
+function Legend({ color, label }: { color: string; label: string }) {
+  return (
+    <Row gap={4}>
+      <View style={{ width: 12, height: 12, borderRadius: 3, backgroundColor: color }} />
+      <Text style={styles.secondary}>{label}</Text>
+    </Row>
+  );
+}
+
 const styles = themed(() => ({
   row: {
     flexDirection: 'row',
@@ -335,4 +503,16 @@ const styles = themed(() => ({
   },
   toggleText: { fontFamily: F.display, fontSize: 18, color: C.sub, flex: 1 },
   liveScore: { fontFamily: F.display, fontSize: 18, color: C.dim },
+  auto: { flexDirection: 'row', alignItems: 'center', gap: 3, backgroundColor: C.bgRaised, borderRadius: 6, paddingHorizontal: 5, paddingVertical: 1 },
+  autoText: { fontFamily: F.semi, fontSize: 10, color: C.sub },
+  grid: { flexDirection: 'row', backgroundColor: C.card, borderWidth: 1, borderColor: C.lineSoft, borderRadius: R.lg, overflow: 'hidden' },
+  gridHead: { height: 56, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 1, borderBottomColor: C.lineSoft },
+  headText: { fontFamily: F.bold, fontSize: 10, color: C.dim, letterSpacing: 0.5 },
+  headTeam: { fontFamily: F.bold, fontSize: 10, color: C.text, lineHeight: 12 },
+  headLine: { fontFamily: F.medium, fontSize: 9, color: C.dim },
+  nameCell: { height: CELL, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: S.sm, borderBottomWidth: 1, borderBottomColor: C.lineSoft, borderRightWidth: 1, borderRightColor: C.lineSoft },
+  gridRank: { width: 22, fontFamily: F.bold, fontSize: 11, color: C.dim },
+  gridName: { flex: 1, fontFamily: F.semi, fontSize: 12, color: C.text },
+  cell: { width: CELL, height: CELL, alignItems: 'center', justifyContent: 'center', borderBottomWidth: 1, borderBottomColor: C.lineSoft },
+  gridNum: { fontFamily: F.semi, fontSize: 12, color: C.sub },
 }));

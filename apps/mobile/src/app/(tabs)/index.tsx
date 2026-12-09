@@ -1,4 +1,4 @@
-import { teamCode, teamInfo, type Badge } from '@pickpool/engine';
+import { isPickLocked, pickLockTime, teamCode, teamInfo, type Badge } from '@pickpool/engine';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
 import { useEffect, useState } from 'react';
@@ -12,7 +12,7 @@ import type { League } from '@/lib/model';
 import { useLeagues } from '@/lib/useLeague';
 import { useSeason } from '@/lib/useSeason';
 import { useApp } from '@/store/app';
-import { FormDots, RankLine, Ring, WeeklyBars } from '@/ui/charts';
+import { FormDots, RankLine, WeeklyBars } from '@/ui/charts';
 import {
   Avatar,
   Body,
@@ -49,9 +49,13 @@ export default function Home() {
   if (leaguesLoading) return <Screen><Loading /></Screen>;
 
   const myPicks = new Map((w?.picks ?? []).filter((p) => p.userId === me?.id).map((p) => [p.gameId, p.side]));
-  const open = (w?.games ?? []).filter((g) => Date.parse(g.kickoff) > clock.getTime());
-  const left = open.filter((g) => !myPicks.has(g.id));
-  const nextUnpicked = left[0];
+  const weekGames = w?.games ?? [];
+  const open = current ? weekGames.filter((g) => !isPickLocked(g, weekGames, current.rules, clock)) : [];
+  const tbOpen = !!w?.tiebreak && open.some((g) => g.id === w.tiebreak!.gameId);
+  const follower = current?.myRole === 'follower';
+  // All or nothing: either every open game (and the tiebreaker) is submitted, or the picks aren't in.
+  const submitted = open.every((g) => myPicks.has(g.id)) && (!tbOpen || (me != null && w?.tiebreak?.guesses[me.id] != null));
+  const nextLock = current ? open.map((g) => pickLockTime(g, weekGames, current.rules)).sort((a, b) => a - b)[0] : undefined;
   const live = (w?.games ?? []).filter((g) => g.status === 'live' && myPicks.has(g.id));
 
   const nextLeague = () => {
@@ -117,13 +121,13 @@ export default function Home() {
               <Label color={C.accent}>
                 Week {w.week} · {w.season}
               </Label>
-              <Display size={38}>{left.length ? `${left.length} pick${left.length === 1 ? '' : 's'} left` : 'All picks in'}</Display>
-              {nextUnpicked ? (
+              <Display size={38}>{follower ? 'Following' : !open.length ? 'Picks locked' : submitted ? 'Picks submitted' : 'Picks not submitted'}</Display>
+              {nextLock && !follower ? (
                 <Row gap={6}>
                   <Icon name="clock" color={C.sub} size={14} />
                   <Text style={styles.heroSub}>
-                    {teamCode(nextUnpicked.awayTeam)} @ {teamCode(nextUnpicked.homeTeam)} locks in{' '}
-                    <Text style={{ color: C.text, fontFamily: F.bold }}>{countdown(Date.parse(nextUnpicked.kickoff) - clock.getTime())}</Text>
+                    {submitted ? 'You can still change them. ' : ''}Picks lock in{' '}
+                    <Text style={{ color: C.text, fontFamily: F.bold }}>{countdown(nextLock - clock.getTime())}</Text>
                   </Text>
                 </Row>
               ) : (
@@ -132,15 +136,11 @@ export default function Home() {
                 </Text>
               )}
             </View>
-            <Ring value={myPicks.size} total={w.games.length} size={92}>
-              <Num size={26}>
-                {myPicks.size}
-                <Text style={{ color: C.dim, fontSize: 18 }}>/{w.games.length}</Text>
-              </Num>
-              <Text style={{ fontFamily: F.semi, fontSize: 10, color: C.dim, letterSpacing: 1 }}>PICKED</Text>
-            </Ring>
+            <View style={[styles.heroBadge, { backgroundColor: alpha(submitted || !open.length ? C.win : C.loss, 0.14) }]}>
+              <Icon name={!open.length ? 'lock' : submitted ? 'check' : 'clock'} size={34} color={submitted || !open.length ? C.win : C.loss} />
+            </View>
           </Row>
-          <Button label={left.length ? 'Make your picks' : 'See your picks'} icon={left.length ? 'bolt' : 'check'} onPress={() => router.push('/picks')} />
+          <Button label={open.length && !submitted && !follower ? 'Make your picks' : 'See your picks'} icon={open.length && !submitted && !follower ? 'bolt' : 'check'} onPress={() => router.push('/picks')} />
         </LinearGradient>
       )}
 
@@ -210,7 +210,7 @@ export default function Home() {
             <Text style={styles.leagueName}>{l.name}</Text>
             <Text style={styles.leagueMeta}>
               {l.memberCount} players · {l.rules.mode === 'ats' ? 'Against the spread' : 'Straight-up'}
-              {l.myRole !== 'member' ? ' · Commissioner' : ''}
+              {l.myRole === 'follower' ? ' · Following' : l.myRole === 'member' ? '' : ' · Commissioner'}
             </Text>
           </View>
           {l.id === current?.id && stats?.rankLabel && (
@@ -454,6 +454,7 @@ const styles = themed(() => ({
   switcherText: { fontFamily: F.semi, fontSize: 14, color: C.text, flexShrink: 1 },
   hero: { borderRadius: R.xl, padding: S.xl, gap: S.lg, borderWidth: 1 },
   heroSub: { fontFamily: F.medium, fontSize: 13, color: C.sub, flexShrink: 1 },
+  heroBadge: { width: 84, height: 84, borderRadius: 42, alignItems: 'center', justifyContent: 'center' },
   liveCard: { width: 168, backgroundColor: C.card, borderRadius: R.lg, borderWidth: 1, padding: S.md, gap: 8 },
   liveTeam: { fontFamily: F.bold, fontSize: 14, color: C.sub },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: S.sm },

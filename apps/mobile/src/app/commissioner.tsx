@@ -1,22 +1,24 @@
-import type { LeagueRules } from '@pickpool/engine';
+import { router } from 'expo-router';
 import { useState } from 'react';
-import { Switch, Text, TextInput, View } from 'react-native';
+import { Share, Switch, Text, TextInput, View } from 'react-native';
 
 import { api, useLoad } from '@/lib/api';
 import { parseEmails } from '@/lib/emails';
-import type { Invite } from '@/lib/model';
+import type { Invite, League, LeagueSettings } from '@/lib/model';
 import { useLeagues } from '@/lib/useLeague';
-import { Body, Button, Card, Chip, Eyebrow, H1, Screen, Segmented } from '@/ui/kit';
-import { RulesForm } from '@/ui/RulesForm';
+import { Body, Button, Card, Chip, Eyebrow, H1, Icon, Screen, Segmented } from '@/ui/kit';
+import { RulesForm, Stepper, Toggle } from '@/ui/RulesForm';
 import { C, F, R, S, themed } from '@/ui/theme';
 
 type Tab = 'invites' | 'dues' | 'rules';
+
+const INVITE_BASE = 'https://pickpool.expo.app';
 
 export default function Commissioner() {
   const { current, reload } = useLeagues();
   const [tab, setTab] = useState<Tab>('invites');
   if (!current) return <Screen><Body>Loading…</Body></Screen>;
-  if (current.myRole === 'member') return <Screen><Body>Only the commissioner can open this page.</Body></Screen>;
+  if (current.myRole !== 'commissioner' && current.myRole !== 'co_commissioner') return <Screen><Body>Only the commissioner can open this page.</Body></Screen>;
   return (
     <Screen>
       <View style={{ gap: 2 }}>
@@ -32,9 +34,14 @@ export default function Commissioner() {
           { value: 'rules', label: 'Rules' },
         ]}
       />
-      {tab === 'invites' && <Invites leagueId={current.id} code={current.inviteCode} />}
+      {tab === 'invites' && (
+        <>
+          <Requests leagueId={current.id} />
+          <Invites leagueId={current.id} name={current.name} code={current.inviteCode} />
+        </>
+      )}
       {tab === 'dues' && <Dues leagueId={current.id} amountCents={current.duesAmountCents} />}
-      {tab === 'rules' && <Rules leagueId={current.id} rules={current.rules} onSaved={reload} />}
+      {tab === 'rules' && <Rules key={current.id} league={current} onSaved={reload} />}
     </Screen>
   );
 }
@@ -49,7 +56,7 @@ const STATUS: Record<Invite['status'], [string, 'green' | 'orange' | 'blue' | 'r
   failed: ['FAILED', 'red'],
 };
 
-function Invites({ leagueId, code }: { leagueId: string; code: string }) {
+function Invites({ leagueId, name, code }: { leagueId: string; name: string; code: string }) {
   const invites = useLoad(() => api.invites(leagueId), [leagueId]);
   const [text, setText] = useState('');
   const [note, setNote] = useState('');
@@ -57,6 +64,8 @@ function Invites({ leagueId, code }: { leagueId: string; code: string }) {
   const [busy, setBusy] = useState(false);
   const parsed = parseEmails(text, (invites.data ?? []).filter((i) => i.status === 'joined').map((i) => i.email));
   const ready = parsed.filter((p) => p.status === 'ready');
+  const link = `${INVITE_BASE}/join-league?code=${code}`;
+  const shareLink = () => Share.share({ message: `Join ${name} on PickPool: ${link} (code ${code})` });
 
   async function send() {
     setBusy(true);
@@ -117,8 +126,17 @@ function Invites({ leagueId, code }: { leagueId: string; code: string }) {
           style={styles.input}
         />
         <Button label={`Send ${ready.length} personal invite${ready.length === 1 ? '' : 's'}`} onPress={send} disabled={busy || !ready.length} />
-        <Body style={{ fontSize: 12 }}>Each invite is a separate email to one person, never a group email. Or share code {code}.</Body>
+        <Body style={{ fontSize: 12 }}>Each invite is a separate email to one person, never a group email.</Body>
         {msg && <Text style={{ color: msg.startsWith('Not') ? C.loss : C.accent, fontFamily: F.semi }}>{msg}</Text>}
+      </Card>
+
+      <Card>
+        <Text style={styles.h2}>Share an invite link</Text>
+        <Body style={{ fontSize: 13 }}>Send it in a group chat or text. Anyone with it can sign up and join with code {code}.</Body>
+        <Text selectable style={styles.link}>
+          {link}
+        </Text>
+        <Button label="Share invite link" kind="secondary" icon="share" onPress={shareLink} />
       </Card>
 
       <Text style={styles.h2}>Invites</Text>
@@ -174,26 +192,154 @@ function Dues({ leagueId, amountCents }: { leagueId: string; amountCents: number
   );
 }
 
-function Rules({ leagueId, rules, onSaved }: { leagueId: string; rules: LeagueRules; onSaved: () => void }) {
-  const [draft, setDraft] = useState(rules);
-  const [saved, setSaved] = useState(false);
+function Rules({ league, onSaved }: { league: League; onSaved: () => void }) {
+  const initial: LeagueSettings = {
+    rules: league.rules,
+    startWeek: league.startWeek,
+    endWeek: league.endWeek,
+    entriesLocked: league.entriesLocked,
+    entriesCloseWeek: league.entriesCloseWeek,
+  };
+  const [draft, setDraft] = useState(initial);
+  const [state, setState] = useState<'idle' | 'saving' | 'saved'>('idle');
+  const [error, setError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const set = (p: Partial<LeagueSettings>) => {
+    setDraft((d) => ({ ...d, ...p }));
+    setState('idle');
+  };
+  const changed = JSON.stringify(draft) !== JSON.stringify(initial);
+
+  async function save() {
+    setState('saving');
+    setError(null);
+    try {
+      await api.updateLeague(league.id, draft);
+      setState('saved');
+      onSaved();
+    } catch (e) {
+      setError((e as Error).message);
+      setState('idle');
+    }
+  }
+
+  const saveBtn = (
+    <Button label={state === 'saving' ? 'Saving…' : state === 'saved' && !changed ? 'Saved' : 'Save rules'} icon="check" disabled={state === 'saving' || !changed} onPress={save} />
+  );
+
   return (
     <>
-      <RulesForm
-        rules={draft}
-        onChange={(r) => {
-          setDraft(r);
-          setSaved(false);
-        }}
-      />
-      <Body style={{ fontSize: 13 }}>Lines: DraftKings Sportsbook, locked Tuesday 12:00 PM ET. Rule changes apply from next week.</Body>
-      <Button label={saved ? 'Saved' : 'Save rules'} onPress={() => api.updateRules(leagueId, draft).then(() => (setSaved(true), onSaved()))} />
+      {saveBtn}
+      <Section title="Schedule">
+        <View style={styles.rowBetween}>
+          <Text style={styles.label}>Start week</Text>
+          <Stepper label="start week" value={draft.startWeek} min={1} max={draft.endWeek} format={(v) => `Week ${v}`} onChange={(startWeek) => set({ startWeek })} />
+        </View>
+        <View style={styles.rowBetween}>
+          <Text style={styles.label}>End week</Text>
+          <Stepper label="end week" value={draft.endWeek} min={draft.startWeek} max={18} format={(v) => `Week ${v}`} onChange={(endWeek) => set({ endWeek })} />
+        </View>
+        <Body style={{ fontSize: 12 }}>Only weeks {draft.startWeek}–{draft.endWeek} count toward standings.</Body>
+      </Section>
+
+      <Section title="Entries">
+        <Toggle label="Lock entries now" help="No one new can join, by code, invite or request." value={draft.entriesLocked} onChange={(entriesLocked) => set({ entriesLocked })} />
+        {!draft.entriesLocked && (
+          <Toggle
+            label="Entry deadline"
+            help="Close the league to new players after a week of your choosing."
+            value={draft.entriesCloseWeek != null}
+            onChange={(on) => set({ entriesCloseWeek: on ? Math.max(draft.startWeek, 1) : null })}>
+            {draft.entriesCloseWeek != null && (
+              <View style={styles.rowBetween}>
+                <Text style={styles.label}>Close after</Text>
+                <Stepper label="entry deadline week" value={draft.entriesCloseWeek} min={1} max={18} format={(v) => `Week ${v}`} onChange={(entriesCloseWeek) => set({ entriesCloseWeek })} />
+              </View>
+            )}
+          </Toggle>
+        )}
+      </Section>
+
+      <Section title="Scoring and picks">
+        <RulesForm full weeks={[draft.startWeek, draft.endWeek]} rules={draft.rules} onChange={(rules) => set({ rules })} />
+      </Section>
+
+      <Section title="Privacy">
+        <View style={[styles.rowBetween, { alignItems: 'flex-start' }]}>
+          <Icon name="eye" size={16} color={C.sub} />
+          <Text style={[styles.help, { flex: 1 }]}>
+            Picks are always hidden until each game locks, so no one can copy. The database enforces this, not just the app.
+          </Text>
+        </View>
+        <Body style={{ fontSize: 12 }}>Lines: DraftKings Sportsbook, locked Tuesday 12:00 PM ET. Rule changes apply from the next game that locks.</Body>
+      </Section>
+
+      {error && <Text style={{ color: C.loss, fontFamily: F.semi }}>{error}</Text>}
+      {saveBtn}
+
+      <Section title="Danger zone">
+        {!confirmDelete ? (
+          <Button label="Delete league" kind="danger" icon="trash" onPress={() => setConfirmDelete(true)} />
+        ) : (
+          <View style={{ gap: S.sm }}>
+            <Text style={[styles.label, { color: C.loss }]}>Delete {league.name} for everyone? Picks, standings and invites are removed. This can&apos;t be undone.</Text>
+            <Button
+              label="Yes, delete the league"
+              kind="danger"
+              onPress={async () => {
+                try {
+                  await api.deleteLeague(league.id);
+                  onSaved();
+                  router.replace('/');
+                } catch (e) {
+                  setError((e as Error).message);
+                }
+              }}
+            />
+            <Button label="Cancel" kind="ghost" onPress={() => setConfirmDelete(false)} />
+          </View>
+        )}
+      </Section>
     </>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <View style={{ gap: S.md }}>
+      <Eyebrow>{title.toUpperCase()}</Eyebrow>
+      {children}
+    </View>
+  );
+}
+
+function Requests({ leagueId }: { leagueId: string }) {
+  const reqs = useLoad(() => api.joinRequests(leagueId), [leagueId]);
+  if (!reqs.data?.length) return null;
+  return (
+    <Card>
+      <Text style={styles.h2}>Asked to join</Text>
+      {reqs.data.map((r) => (
+        <View key={r.userId} style={[styles.rowBetween, { paddingVertical: 4 }]}>
+          <View style={{ flexShrink: 1 }}>
+            <Text style={{ fontFamily: F.semi, color: C.text }}>{r.name}</Text>
+            {r.username && <Text style={{ color: C.sub, fontSize: 12 }}>@{r.username}</Text>}
+          </View>
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            <Button small label="Decline" kind="secondary" onPress={() => api.decideJoinRequest(leagueId, r.userId, false).then(reqs.reload)} />
+            <Button small label="Approve" onPress={() => api.decideJoinRequest(leagueId, r.userId, true).then(reqs.reload)} />
+          </View>
+        </View>
+      ))}
+    </Card>
   );
 }
 
 const styles = themed(() => ({
   h2: { fontSize: 16, fontFamily: F.bold, color: C.text },
+  label: { fontSize: 14, fontFamily: F.semi, color: C.text },
+  help: { fontSize: 12, color: C.sub, lineHeight: 17 },
+  link: { fontFamily: F.medium, fontSize: 13, color: C.accent, backgroundColor: C.bgRaised, borderRadius: R.sm, padding: S.sm },
   input: { minHeight: 46, borderWidth: 1, borderColor: C.line, borderRadius: R.md, paddingHorizontal: 12, fontSize: 15, color: C.text, backgroundColor: C.card },
   rowBetween: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: S.sm },
   listRow: { backgroundColor: C.card, borderWidth: 1, borderColor: C.lineSoft, borderRadius: R.md, paddingHorizontal: S.md, minHeight: 56 },
