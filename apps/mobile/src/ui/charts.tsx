@@ -159,14 +159,14 @@ export function SplitBar({
 }
 
 /** W/L/T markers, oldest first */
-export function FormDots({ marks, size = 18 }: { marks: ('W' | 'L' | 'T' | 'P')[]; size?: number }) {
+export function FormDots({ marks, size = 18, gap = 4 }: { marks: ('W' | 'L' | 'T' | 'P')[]; size?: number; gap?: number }) {
   return (
-    <View style={{ flexDirection: 'row', gap: 4 }}>
+    <View style={{ flexDirection: 'row', gap }}>
       {marks.map((m, i) => {
         const bg = m === 'W' ? C.winSoft : m === 'L' ? C.lossSoft : C.pushSoft;
         const fg = m === 'W' ? C.win : m === 'L' ? C.loss : C.push;
         return (
-          <View key={i} style={{ width: size, height: size, borderRadius: 5, backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
+          <View key={i} style={{ width: size, height: size, borderRadius: Math.min(5, size / 3), backgroundColor: bg, alignItems: 'center', justifyContent: 'center' }}>
             <Text style={{ fontFamily: F.bold, fontSize: size * 0.55, color: fg }}>{m === 'T' ? 'P' : m}</Text>
           </View>
         );

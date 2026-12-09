@@ -650,6 +650,7 @@ function TeamRow({
 }
 
 function InsightPanel({ g, insight: i, locked, memberCount, ats }: { g: Game; insight: GameInsight; locked: boolean; memberCount: number; ats: boolean }) {
+  const desktop = useWide();
   const away = teamCode(g.awayTeam);
   const home = teamCode(g.homeTeam);
   return (
@@ -685,17 +686,21 @@ function InsightPanel({ g, insight: i, locked, memberCount, ats }: { g: Game; in
       )}
 
       <View style={{ gap: 8 }}>
-        <Label>Last 5 against the spread</Label>
+        <Row>
+          <Label>Last 10 ATS</Label>
+          <Spacer />
+          <Label>Home / road ATS</Label>
+        </Row>
         {(['away', 'home'] as const).map((s) => {
           const f = s === 'home' ? i.home : i.away;
           const venue = s === 'home' ? f.homeAts : f.awayAts;
           return (
-            <Row key={s} gap={S.sm}>
-              <TeamBadge team={s === 'home' ? g.homeTeam : g.awayTeam} size={22} />
-              <FormDots marks={f.atsResults.slice(-5)} size={18} />
+            <Row key={s} gap={6} style={{ flexWrap: 'nowrap' }}>
+              <TeamBadge team={s === 'home' ? g.homeTeam : g.awayTeam} size={20} />
+              <FormDots marks={f.atsResults.slice(-10)} size={desktop ? 18 : 15} gap={desktop ? 4 : 3} />
               <Spacer />
-              <Text style={styles.panelMeta}>
-                {record(venue)} ATS {s === 'home' ? 'at home' : 'on road'}
+              <Text style={styles.panelMeta} numberOfLines={1}>
+                {record(venue)} {s === 'home' ? 'home' : 'road'}
               </Text>
             </Row>
           );
