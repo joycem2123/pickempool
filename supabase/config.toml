@@ -1,0 +1,16 @@
+# Supabase project settings used by the CLI (supabase start / functions deploy).
+project_id = "pickpool"
+
+# Scheduled jobs call these with the CRON_SECRET header instead of a user sign-in.
+[functions.sync-schedule]
+verify_jwt = false
+
+[functions.lock-lines]
+verify_jwt = false
+
+[functions.sync-scores]
+verify_jwt = false
+
+# Called by signed-in commissioners.
+[functions.send-invites]
+verify_jwt = true

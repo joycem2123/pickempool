@@ -1,0 +1,156 @@
+import type { Game, LeagueRules, LockedLine, Side } from './types.ts';
+
+export const LOCK_TIMEZONE = 'America/New_York';
+/** Lines lock Tuesday at 12:00 PM Eastern. */
+export const LOCK_WEEKDAY = 2; // Tuesday (0 = Sunday)
+export const LOCK_HOUR = 12;
+
+/** UTC offset of a time zone at an instant, in minutes (e.g. -300 for EST, -240 for EDT). */
+function tzOffsetMinutes(at: Date, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  }).formatToParts(at);
+  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value);
+  const asUtc = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second'));
+  return Math.round((asUtc - at.getTime()) / 60000);
+}
+
+/** The instant a wall-clock time in a time zone happens. */
+export function zonedTime(year: number, month: number, day: number, hour: number, timeZone = LOCK_TIMEZONE): Date {
+  const guess = new Date(Date.UTC(year, month - 1, day, hour));
+  const offset = tzOffsetMinutes(guess, timeZone);
+  const result = new Date(guess.getTime() - offset * 60000);
+  // Re-check once in case the guess and the result straddle a DST change.
+  const offset2 = tzOffsetMinutes(result, timeZone);
+  return offset2 === offset ? result : new Date(guess.getTime() - offset2 * 60000);
+}
+
+/**
+ * When a week's lines lock: the last Tuesday 12:00 PM ET before the week's first kickoff.
+ * (For a normal Thursday opener that is two days before; a Wednesday or Tuesday game
+ * moves the lock to the Tuesday before that.)
+ */
+export function lineLockTime(firstKickoff: Date): Date {
+  const local = new Date(firstKickoff.getTime() + tzOffsetMinutes(firstKickoff, LOCK_TIMEZONE) * 60000);
+  let daysBack = (local.getUTCDay() - LOCK_WEEKDAY + 7) % 7;
+  for (;;) {
+    const d = new Date(Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate() - daysBack));
+    const lock = zonedTime(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate(), LOCK_HOUR);
+    if (lock.getTime() < firstKickoff.getTime()) return lock;
+    daysBack += 7;
+  }
+}
+
+/** Whether a member can still change their pick on a game. */
+export function isPickLocked(game: Game, weekGames: Game[], rules: Pick<LeagueRules, 'pickLock'>, now: Date): boolean {
+  if (game.status !== 'scheduled') return true;
+  const lockAt =
+    rules.pickLock === 'first-game'
+      ? Math.min(...weekGames.map((g) => Date.parse(g.kickoff)))
+      : Date.parse(game.kickoff);
+  return now.getTime() >= lockAt;
+}
+
+// ---- The Odds API (v4) ----------------------------------------------------------------
+
+/** Bookmaker keys in order of preference: Caesars, then the backups. */
+export const LINE_SOURCES = ['williamhill_us', 'draftkings', 'fanduel'] as const;
+
+interface OddsOutcome {
+  name: string;
+  price: number;
+  point?: number;
+}
+interface OddsMarket {
+  key: string;
+  outcomes: OddsOutcome[];
+}
+interface OddsBookmaker {
+  key: string;
+  title: string;
+  last_update: string;
+  markets: OddsMarket[];
+}
+/** One event from GET /v4/sports/americanfootball_nfl/odds?markets=spreads,h2h */
+export interface OddsApiEvent {
+  id: string;
+  commence_time: string;
+  home_team: string;
+  away_team: string;
+  bookmakers: OddsBookmaker[];
+}
+
+/**
+ * Pick the line to lock for one event: the first bookmaker in `sources` that has a spread
+ * for the home team. Returns null if none has posted one yet.
+ */
+export function selectLockedLine(
+  event: OddsApiEvent,
+  capturedAt: Date,
+  sources: readonly string[] = LINE_SOURCES,
+): LockedLine | null {
+  for (const key of sources) {
+    const book = event.bookmakers.find((b) => b.key === key);
+    const spreads = book?.markets.find((m) => m.key === 'spreads');
+    const home = spreads?.outcomes.find((o) => o.name === event.home_team);
+    if (!book || home?.point == null) continue;
+    const h2h = book.markets.find((m) => m.key === 'h2h');
+    let moneylineFavorite: Side | undefined;
+    if (h2h) {
+      const hp = h2h.outcomes.find((o) => o.name === event.home_team)?.price;
+      const ap = h2h.outcomes.find((o) => o.name === event.away_team)?.price;
+      if (hp != null && ap != null && hp !== ap) moneylineFavorite = hp < ap ? 'home' : 'away';
+    }
+    return {
+      gameId: event.id,
+      homeSpread: home.point,
+      moneylineFavorite,
+      source: key,
+      capturedAt: capturedAt.toISOString(),
+    };
+  }
+  return null;
+}
+
+/**
+ * NFL week number for a kickoff. Weeks run Tuesday–Monday (Eastern time), starting with
+ * the Tuesday before the season opener (`week1Tuesday`, e.g. "2026-09-08").
+ */
+export function nflWeekFor(kickoff: Date, week1Tuesday: string): number {
+  const local = new Date(kickoff.getTime() + tzOffsetMinutes(kickoff, LOCK_TIMEZONE) * 60000);
+  const day = Date.UTC(local.getUTCFullYear(), local.getUTCMonth(), local.getUTCDate());
+  const start = Date.parse(`${week1Tuesday}T00:00:00Z`);
+  return Math.floor((day - start) / (7 * 86400000)) + 1;
+}
+
+/** One event from GET /v4/sports/americanfootball_nfl/scores?daysFrom=1 */
+export interface OddsApiScore {
+  id: string;
+  commence_time: string;
+  completed: boolean;
+  home_team: string;
+  away_team: string;
+  scores: { name: string; score: string }[] | null;
+}
+
+/** Turn a scores-endpoint event into the game fields to save. */
+export function gameUpdateFromScore(e: OddsApiScore, now: Date): Pick<Game, 'id' | 'status' | 'homeScore' | 'awayScore'> {
+  const score = (team: string) => {
+    const s = e.scores?.find((x) => x.name === team)?.score;
+    return s == null ? undefined : Number(s);
+  };
+  const started = Date.parse(e.commence_time) <= now.getTime();
+  return {
+    id: e.id,
+    status: e.completed ? 'final' : started && e.scores ? 'live' : 'scheduled',
+    homeScore: score(e.home_team),
+    awayScore: score(e.away_team),
+  };
+}
